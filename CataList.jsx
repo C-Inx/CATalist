@@ -1,0 +1,1764 @@
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  LayoutDashboard, Users, FolderKanban, CalendarClock, DoorOpen,
+  ClipboardList, ClipboardCheck, FileBarChart2, LogOut, Plus, X,
+  CheckCircle2, XCircle, AlertTriangle, FlaskConical, Trash2, Pencil,
+  ChevronRight, Beaker, Eye, EyeOff
+} from "lucide-react";
+
+const SESSION_KEY = "catalist-session-v1";
+
+const CAT_COLLEGE_LOGO_DATA = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="CAT College logo">
+  <defs>
+    <linearGradient id="catBlue" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0%" stop-color="#0d5dd7"/>
+      <stop offset="100%" stop-color="#0a3ea6"/>
+    </linearGradient>
+  </defs>
+  <rect width="220" height="220" rx="32" fill="#eaf3ff"/>
+  <path d="M26 48L94 48L129 92L146 92L146 115L98 115L60 74L48 74L48 146L26 146L26 48Z" fill="url(#catBlue)"/>
+  <path d="M58 146L136 146L176 106L176 134L149 160L90 160L58 194L58 146Z" fill="url(#catBlue)"/>
+  <path d="M112 48L190 48L164 74L146 74L146 92L129 92L112 48Z" fill="url(#catBlue)"/>
+  <rect x="84" y="98" width="52" height="52" rx="12" fill="#f5fbff"/>
+  <path d="M102 112H120V146H102V112ZM93 120H130V136H93V120Z" fill="#0a3ea6"/>
+  <rect x="56" y="176" width="108" height="18" rx="9" fill="#0d5dd7"/>
+  <path d="M62 194H158L170 206H50L62 194Z" fill="#0d5dd7"/>
+  <path d="M82 62H111V108H82V62ZM130 62H159V108H130V62Z" fill="#f5fbff" opacity="0.92"/>
+</svg>
+`)}`;
+
+const TOKENS = `
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+.cat-root {
+  --ink:#161B2E; --surface:#EEF1F7; --card:#FFFFFF; --primary:#2B3570;
+  --primary-dark:#1E2554; --primary-light:#4450A0; --accent:#E8A33D;
+  --accent-dark:#B87A1E; --accent-soft:#FCEBD1; --success:#2F9E68;
+  --success-soft:#E1F3EA; --danger:#D64545; --danger-soft:#FBE7E7;
+  --muted:#5B6478; --border:#DFE3ED;
+  font-family:'Inter',sans-serif; color:var(--ink); background:linear-gradient(135deg, #eaf3ff 0%, #dfeaf9 100%);
+  min-height:100vh; width:100vw; height:100vh; box-sizing:border-box;
+}
+.cat-root *{box-sizing:border-box;}
+.cat-disp{font-family:'Space Grotesk',sans-serif;}
+.cat-mono{font-family:'IBM Plex Mono',monospace;}
+@keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes floatIn { from { opacity:0; transform:translateY(18px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(43,53,112,0.12);} 50% { box-shadow: 0 0 24px rgba(43,53,112,0.12);} }
+.cat-btn{
+  font-family:'Inter',sans-serif; font-weight:600; font-size:13px; border-radius:8px;
+  padding:9px 16px; border:1px solid transparent; cursor:pointer; display:inline-flex;
+  align-items:center; gap:6px; transition:transform .12s ease, box-shadow .12s ease, opacity .15s ease, background .12s ease;
+  animation: fadeUp .45s ease both;
+}
+.cat-btn:hover{transform:translateY(-1px); box-shadow:0 8px 18px rgba(22,27,46,0.08);}
+.cat-btn:active{transform:scale(0.97);}
+.cat-btn-primary{background:var(--primary); color:#fff;}
+.cat-btn-primary:hover{background:var(--primary-dark);}
+.cat-btn-accent{background:var(--accent); color:#3A2405;}
+.cat-btn-accent:hover{background:var(--accent-dark); color:#fff;}
+.cat-btn-ghost{background:transparent; color:var(--primary); border-color:var(--border);}
+.cat-btn-ghost:hover{background:#E4E8F3;}
+.cat-btn-danger{background:transparent; color:var(--danger); border-color:var(--danger);}
+.cat-btn-danger:hover{background:var(--danger-soft);}
+.cat-btn:disabled{opacity:0.45; cursor:not-allowed;}
+.cat-card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; animation: floatIn .45s ease both;}
+.cat-input, .cat-select, .cat-textarea{
+  width:100%; font-family:'Inter',sans-serif; font-size:13.5px; padding:9px 11px;
+  border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--ink);
+  transition:border-color .12s ease, box-shadow .12s ease, transform .12s ease;
+}
+.cat-input:hover, .cat-select:hover, .cat-textarea:hover{border-color:#B9C4D8;}
+.cat-input:focus, .cat-select:focus, .cat-textarea:focus{outline:2px solid var(--accent); outline-offset:1px; box-shadow:0 0 0 4px rgba(232,163,61,0.12);}
+.cat-label{font-size:12px; font-weight:600; color:var(--muted); margin-bottom:5px; display:block; text-transform:uppercase; letter-spacing:.03em;}
+.cat-table{width:100%; border-collapse:collapse; font-size:13px;}
+.cat-table th{text-align:left; padding:10px 12px; font-size:11px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); border-bottom:1px solid var(--border); font-weight:700;}
+.cat-table td{padding:11px 12px; border-bottom:1px solid var(--border); vertical-align:top;}
+.cat-table tr:last-child td{border-bottom:none;}
+.cat-badge{display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:3px 9px; border-radius:100px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;}
+.cat-sidebar-item{display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:8px; font-size:13.5px; font-weight:500; color:#C6CBEA; cursor:pointer; margin-bottom:2px; transition:all .15s ease; animation: fadeUp .35s ease both;}
+.cat-sidebar-item:hover{background:rgba(255,255,255,0.08); color:#fff; transform:translateX(2px);}
+.cat-sidebar-item.active{background:var(--accent); color:#3A2405; font-weight:700; animation:pulseGlow 2s ease-in-out infinite;}
+.cat-modal-overlay{position:fixed; inset:0; background:rgba(22,27,46,0.55); display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;}
+.cat-modal{background:#fff; border-radius:14px; padding:24px; width:100%; max-width:520px; max-height:88vh; overflow-y:auto; animation: floatIn .28s ease both;}
+.cat-pipeline{display:flex; align-items:center;}
+.cat-pipe-node{width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0; border:2px solid var(--border); background:#fff; color:var(--muted);}
+.cat-pipe-node.done{background:var(--primary); border-color:var(--primary); color:#fff;}
+.cat-pipe-node.current{background:var(--accent); border-color:var(--accent-dark); color:#3A2405;}
+.cat-pipe-line{flex:1; height:2px; background:var(--border); min-width:16px;}
+.cat-pipe-line.done{background:var(--primary);}
+.cat-stat{background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px 18px; transition:transform .15s ease, box-shadow .15s ease;}
+.cat-stat:hover{transform:translateY(-2px); box-shadow:0 10px 18px rgba(22,27,46,0.05);}
+.cat-footer{background:var(--primary-dark); color:#C6CBEA; border-top:3px solid var(--accent); padding:12px 26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; flex-shrink:0;}
+.cat-footer-names{display:flex; flex-wrap:wrap; justify-content:center; gap:6px 18px; font-size:12px; text-align:center;}
+`;
+
+// ---------------------------------------------------------------------------
+// helpers
+// ---------------------------------------------------------------------------
+function uid(prefix) {
+  return prefix + "-" + Math.random().toString(36).slice(2, 8);
+}
+
+function fmtDate(d) {
+  if (!d) return "—";
+  const dt = new Date(d + "T00:00:00");
+  if (isNaN(dt.getTime())) return d;
+  return dt.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+}
+
+function fmtTime(t) {
+  if (!t) return "—";
+  const [h, m] = t.split(":").map(Number);
+  const period = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${period}`;
+}
+
+const REQUEST_STATUS_LABEL = {
+  pending: "Pending", approved: "Approved", rejected: "Rejected",
+  scheduled: "Scheduled", completed: "Evaluated", finalized: "Finalized"
+};
+const REQUEST_STATUS_COLOR = {
+  pending: { bg: "#FCEBD1", fg: "#7A4A0A" },
+  approved: { bg: "#DDE3F6", fg: "#2B3570" },
+  rejected: { bg: "#FBE7E7", fg: "#8C2323" },
+  scheduled: { bg: "#DDE3F6", fg: "#2B3570" },
+  completed: { bg: "#E1F3EA", fg: "#1F6E48" },
+  finalized: { bg: "#E1F3EA", fg: "#1F6E48" }
+};
+
+function Badge({ status }) {
+  const c = REQUEST_STATUS_COLOR[status] || { bg: "#eee", fg: "#333" };
+  return (
+    <span className="cat-badge" style={{ background: c.bg, color: c.fg }}>
+      {REQUEST_STATUS_LABEL[status] || status}
+    </span>
+  );
+}
+
+const PIPELINE_STAGES = ["pending", "approved", "scheduled", "completed", "finalized"];
+const PIPELINE_LABELS = ["Requested", "Approved", "Scheduled", "Evaluated", "Finalized"];
+
+function PipelineStepper({ status }) {
+  if (status === "rejected") {
+    return (
+      <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#8C2323", fontWeight: 600, fontSize: 13.5 }}>
+        <XCircle size={18} /> Request rejected
+      </div>
+    );
+  }
+  const idx = PIPELINE_STAGES.indexOf(status);
+  return (
+    <div className="cat-pipeline">
+      {PIPELINE_STAGES.map((s, i) => (
+        <div key={s} style={{ display: "flex", alignItems: "center", flex: i < PIPELINE_STAGES.length - 1 ? 1 : "0 0 auto" }}>
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 6 }}>
+            <div className={`cat-pipe-node ${i < idx ? "done" : i === idx ? "current" : ""}`}>
+              {i < idx ? <CheckCircle2 size={15} /> : i + 1}
+            </div>
+            <span className="cat-mono" style={{ fontSize: 10, color: "var(--muted)", whiteSpace: "nowrap" }}>{PIPELINE_LABELS[i]}</span>
+          </div>
+          {i < PIPELINE_STAGES.length - 1 && <div className={`cat-pipe-line ${i < idx ? "done" : ""}`} style={{ marginBottom: 18 }} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children, width }) {
+  return (
+    <div className="cat-modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="cat-modal" style={width ? { maxWidth: width } : undefined}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+          <h3 className="cat-disp" style={{ margin: 0, fontSize: 17 }}>{title}</h3>
+          <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={onClose} aria-label="Close"><X size={16} /></button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ text }) {
+  return (
+    <div style={{ padding: "34px 12px", textAlign: "center", color: "var(--muted)", fontSize: 13.5 }}>
+      {text}
+    </div>
+  );
+}
+
+function DevelopersFooter() {
+  return (
+    <footer className="cat-footer">
+      <span style={{ color: "var(--accent)", fontSize: 12, fontWeight: 700, textTransform: "uppercase" }}>Developers</span>
+      <div className="cat-footer-names">
+        <span>Francis Gabriel Garcia</span>
+        <span>Bea Manallo</span>
+        <span>Gian Ocsina</span>
+        <span>Jobelle Llaguno</span>
+      </div>
+    </footer>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// seed data
+// ---------------------------------------------------------------------------
+const ROLE_PASSWORDS = {
+  adviser: "Admin01",
+  panel: "Panel02",
+  student: "Students03"
+};
+
+function seedDB() {
+  const users = [
+    { id: "u-adv1", name: "Maam Grace", email: "maam.grace@catalist.edu", role: "adviser", password: ROLE_PASSWORDS.adviser },
+    { id: "u-panel1", name: "Sir Ian", email: "sir.ian@catalist.edu", role: "panel", password: ROLE_PASSWORDS.panel },
+    { id: "u-panel2", name: "Sir Peter", email: "sir.peter@catalist.edu", role: "panel", password: ROLE_PASSWORDS.panel },
+    { id: "u-panel3", name: "Sir Allan", email: "sir.allan@catalist.edu", role: "panel", password: ROLE_PASSWORDS.panel },
+    { id: "u-stu-francis", name: "Francis", email: "francis@catalist.edu", role: "student", password: ROLE_PASSWORDS.student },
+    { id: "u-stu-bea", name: "Bea", email: "bea@catalist.edu", role: "student", password: ROLE_PASSWORDS.student },
+    { id: "u-stu-gian", name: "Gian", email: "gian@catalist.edu", role: "student", password: ROLE_PASSWORDS.student },
+    { id: "u-stu-jobelle", name: "Jobelle", email: "jobelle@catalist.edu", role: "student", password: ROLE_PASSWORDS.student }
+  ];
+
+  const projects = [
+    {
+      id: "p-1",
+      title: "CATaList: Thesis and Capstone Defense Scheduling and Panel Management System",
+      studentIds: ["u-stu-francis", "u-stu-bea", "u-stu-gian", "u-stu-jobelle"],
+      adviserId: "u-adv1",
+      status: "ongoing"
+    },
+    {
+      id: "p-2",
+      title: "Inventory Management System for Retail",
+      studentIds: ["u-stu-francis", "u-stu-bea"],
+      adviserId: "u-adv1",
+      status: "ongoing"
+    }
+  ];
+
+  const rooms = [
+    { id: "room-1", name: "Room 301", capacity: 15 },
+    { id: "room-2", name: "Room 302", capacity: 10 },
+    { id: "room-3", name: "Computer Lab 1", capacity: 20 }
+  ];
+
+  const requests = [
+    {
+      id: "req-1", projectId: "p-2", type: "Proposal", preferredDate: nextWeekday(5), preferredTime: "13:00",
+      notes: "Requesting an afternoon slot if possible.", status: "pending", createdAt: Date.now()
+    }
+  ];
+
+  return { users, projects, rooms, requests, schedules: [], evaluations: [] };
+}
+
+async function readApiResult(response) {
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error || `CATaList API request failed (${response.status}). Check PostgreSQL and DATABASE_URL.`);
+  }
+  return result;
+}
+
+function nextWeekday(offsetDays) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+// ---------------------------------------------------------------------------
+// conflict detection
+// ---------------------------------------------------------------------------
+function checkConflicts(db, { date, time, roomId, adviserId, chairId, panelIds, excludeScheduleId }) {
+  const conflicts = [];
+  const involved = [chairId, ...panelIds].filter(Boolean);
+  db.schedules.forEach((s) => {
+    if (s.id === excludeScheduleId) return;
+    if (s.status === "cancelled") return;
+    if (s.date !== date || s.time !== time) return;
+    if (roomId && s.roomId === roomId) {
+      const r = db.rooms.find((r) => r.id === roomId);
+      conflicts.push(`${r ? r.name : "This room"} is already booked at this date and time.`);
+    }
+    if (adviserId && s.adviserId === adviserId) {
+      const u = db.users.find((u) => u.id === adviserId);
+      conflicts.push(`${u ? u.name : "This adviser"} already has a defense scheduled at this date and time.`);
+    }
+    const sInvolved = [s.chairId, ...s.panelIds];
+    involved.forEach((id) => {
+      if (sInvolved.includes(id)) {
+        const u = db.users.find((u) => u.id === id);
+        conflicts.push(`${u ? u.name : "A panel member"} is already assigned to another defense at this date and time.`);
+      }
+    });
+  });
+  return [...new Set(conflicts)];
+}
+
+// ---------------------------------------------------------------------------
+// main app
+// ---------------------------------------------------------------------------
+export default function App() {
+  const [db, setDb] = useState(null);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("dashboard");
+  const [toast, setToast] = useState(null);
+  const [databaseError, setDatabaseError] = useState("");
+
+  useEffect(() => { init(); }, []);
+
+  async function init() {
+    try {
+      setLoading(true);
+      setDatabaseError("");
+      const response = await fetch("/api/state");
+      const result = await readApiResult(response);
+
+      let loadedDb = result.state;
+      if (!loadedDb) {
+        loadedDb = seedDB();
+        const saveResponse = await fetch("/api/state", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state: loadedDb })
+        });
+        await readApiResult(saveResponse);
+      }
+
+      setDb(loadedDb);
+      const savedSession = sessionStorage.getItem(SESSION_KEY);
+      if (savedSession) {
+        const { userId } = JSON.parse(savedSession);
+        setCurrentUser(loadedDb.users.find((user) => user.id === userId) || null);
+      }
+    } catch (error) {
+      setDatabaseError(error.message || "Could not connect to the CATaList API.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function showToast(message, type = "info") {
+    setToast({ message, type });
+    window.clearTimeout(showToast._t);
+    showToast._t = window.setTimeout(() => setToast(null), 3200);
+  }
+
+  async function persist(newDb) {
+    setDb(newDb);
+    try {
+      const response = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: newDb })
+      });
+      await readApiResult(response);
+    } catch (error) {
+      showToast(error.message || "Couldn't save changes to PostgreSQL.", "error");
+    }
+  }
+
+  async function login(user) {
+    setCurrentUser(user);
+    setView("dashboard");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ userId: user.id }));
+  }
+
+  async function logout() {
+    setCurrentUser(null);
+    setView("dashboard");
+    sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  async function resetDemoData() {
+    if (!window.confirm("Reset all CATaList data back to the demo starting point? This removes every request, schedule, and evaluation.")) return;
+    const fresh = seedDB();
+    await persist(fresh);
+    showToast("Demo data reset.");
+  }
+
+  if (loading) {
+    return (
+      <div className="cat-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "60px 20px", borderRadius: 0, width: "100vw", height: "100vh" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--muted)" }}>
+          <FlaskConical size={20} />
+          <span>Loading CATaList…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (databaseError) {
+    return (
+      <div className="cat-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <style>{TOKENS}</style>
+        <div className="cat-card" style={{ maxWidth: 520 }}>
+          <h1 className="cat-disp" style={{ marginTop: 0 }}>Database unavailable</h1>
+          <p style={{ color: "var(--muted)", lineHeight: 1.6 }}>{databaseError}</p>
+          <p style={{ color: "var(--muted)", lineHeight: 1.6 }}>Start the API and configure its PostgreSQL connection, then retry.</p>
+          <button className="cat-btn cat-btn-primary" onClick={init}>Retry connection</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return (
+      <div className="cat-root" style={{ borderRadius: 0, overflow: "hidden", display: "flex", flexDirection: "column", width: "100vw", height: "100vh" }}>
+        <style>{TOKENS}</style>
+        <LoginScreen db={db} onLogin={login} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="cat-root" style={{ borderRadius: 0, overflow: "hidden", display: "flex", minHeight: "100vh", width: "100vw", height: "100vh" }}>
+      <style>{TOKENS}</style>
+      <Sidebar role={currentUser.role} view={view} setView={setView} onLogout={logout} />
+      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <TopBar user={currentUser} onReset={resetDemoData} />
+        <div style={{ flex: 1, overflowY: "auto", padding: "22px 26px" }}>
+          <PageRouter
+            role={currentUser.role}
+            currentUser={currentUser}
+            view={view}
+            setView={setView}
+            db={db}
+            persist={persist}
+            showToast={showToast}
+          />
+        </div>
+        <DevelopersFooter />
+      </div>
+      {toast && (
+        <div style={{
+          position: "absolute", bottom: 20, right: 20, background: toast.type === "error" ? "#8C2323" : "#1E2554",
+          color: "#fff", padding: "11px 16px", borderRadius: 10, fontSize: 13, fontWeight: 500, maxWidth: 320,
+          display: "flex", alignItems: "center", gap: 8, zIndex: 100
+        }}>
+          {toast.type === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+          {toast.message}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// login
+// ---------------------------------------------------------------------------
+function AppLogoMark({ size = 56 }) {
+  return (
+    <img
+      src={CAT_COLLEGE_LOGO_DATA}
+      alt="CAT College logo"
+      style={{
+        width: size,
+        height: size,
+        objectFit: "contain",
+        display: "block",
+        borderRadius: 12,
+        background: "transparent"
+      }}
+    />
+  );
+}
+
+function LoginScreen({ db, onLogin }) {
+  const [selectedId, setSelectedId] = useState(db.users[0]?.id || "");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState("");
+
+  const grouped = useMemo(() => {
+    const g = { adviser: [], panel: [], student: [] };
+    db.users.forEach((u) => g[u.role]?.push(u));
+    return g;
+  }, [db.users]);
+
+  function handleSubmit() {
+    const user = db.users.find((u) => u.id === selectedId);
+    if (!user) { setError("Choose an account to sign in with."); return; }
+    if (password !== user.password) { setError("Incorrect password."); return; }
+    setError("");
+    onLogin(user);
+  }
+
+  const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
+
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", padding: 28, overflowY: "auto" }}>
+        <div style={{ width: "100%", maxWidth: 980, display: "flex", borderRadius: 28, overflow: "hidden", background: "#fff", boxShadow: "0 28px 70px rgba(22,27,46,0.15)", border: "1px solid rgba(223,227,237,0.9)", animation: "floatIn .5s ease both" }}>
+        <div style={{ flex: "1 1 46%", background: "linear-gradient(180deg, var(--primary) 0%, #24357c 100%)", color: "#fff", padding: "48px 42px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 40 }}>
+              <div style={{ width: 58, height: 58, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.12)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.1)" }}>
+                <AppLogoMark size={52} />
+              </div>
+              <span className="cat-disp" style={{ fontSize: 26, fontWeight: 700 }}>CATaList</span>
+            </div>
+            <h1 className="cat-disp" style={{ fontSize: 34, lineHeight: 1.2, margin: "0 0 16px" }}>
+              The catalyst for thesis and capstone defenses.
+            </h1>
+            <p style={{ fontSize: 14.5, lineHeight: 1.7, color: "#C6CBEA", maxWidth: 420 }}>
+              One platform for defense requests, scheduling, panel assignment, room allocation, evaluation, and reporting - replacing spreadsheets, paper forms, and group chats.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 26, flexWrap: "wrap" }}>
+            {["Requested", "Scheduled", "Evaluated", "Finalized"].map((s, i) => (
+              <div key={s} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span className="cat-mono" style={{ color: "var(--accent)", fontSize: 12 }}>0{i + 1}</span>
+                <span style={{ fontSize: 12.5, color: "#C6CBEA" }}>{s}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ flex: "1 1 54%", background: "#fff", padding: "48px 46px", overflowY: "auto" }}>
+          <div style={{ maxWidth: 360, margin: "0 auto" }}>
+            <h2 className="cat-disp" style={{ fontSize: 32, margin: "0 0 8px" }}>Sign in</h2>
+            <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 24px" }}>
+              Pick an account to sign in.
+            </p>
+
+            <div>
+              <label className="cat-label">Account</label>
+              <select className="cat-select" value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={{ marginBottom: 14 }}>
+                {Object.entries(grouped).map(([role, list]) => (
+                  list.length ? (
+                    <optgroup key={role} label={roleLabels[role]}>
+                      {list.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+                    </optgroup>
+                  ) : null
+                ))}
+              </select>
+
+              <label className="cat-label">Password</label>
+              <div style={{ position: "relative", marginBottom: 10 }}>
+                <input className="cat-input" type={showPassword ? "text" : "password"} placeholder="Enter your password" value={password}
+                  onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 40 }} />
+                <button type="button" aria-label={showPassword ? "Hide password" : "Show password"}
+                  title={showPassword ? "Hide password" : "Show password"}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  style={{ position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)", display: "flex", alignItems: "center", justifyContent: "center", padding: 6, border: 0, background: "transparent", color: "var(--muted)", cursor: "pointer" }}>
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+
+              {error && (
+                <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#8C2323", fontSize: 12.5, marginBottom: 12 }}>
+                  <AlertTriangle size={14} /> {error}
+                </div>
+              )}
+
+              <button className="cat-btn cat-btn-primary" type="button" onClick={handleSubmit} style={{ width: "100%", justifyContent: "center", padding: "11px 0", marginTop: 6 }}>
+                Sign in <ChevronRight size={15} />
+              </button>
+            </div>
+
+            <div style={{ marginTop: 28, borderTop: "1px solid var(--border)", paddingTop: 18 }}>
+              <p className="cat-label" style={{ marginBottom: 10 }}>Quick access</p>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {["u-adv1", "u-panel1", "u-stu-francis"].map((id) => {
+                  const u = db.users.find((x) => x.id === id);
+                  if (!u) return null;
+                  return (
+                    <button key={id} type="button" className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }}
+                      onClick={() => { setSelectedId(id); setPassword(""); setError(""); }}>
+                      {u.name} · {roleLabels[u.role]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+        </div>
+      </div>
+      <DevelopersFooter />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// shell: sidebar + topbar
+// ---------------------------------------------------------------------------
+const NAV = {
+  adviser: [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "users", label: "Users", icon: Users },
+    { key: "projects", label: "Projects", icon: FolderKanban },
+    { key: "requests", label: "Defense requests", icon: ClipboardList },
+    { key: "scheduling", label: "Scheduling", icon: CalendarClock },
+    { key: "rooms", label: "Rooms", icon: DoorOpen },
+    { key: "reports", label: "Reports", icon: FileBarChart2 },
+    { key: "advisees", label: "My advisees", icon: FolderKanban },
+    { key: "schedules", label: "Defense schedules", icon: CalendarClock }
+  ],
+  panel: [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "assigned", label: "Assigned defenses", icon: ClipboardList },
+    { key: "evaluate", label: "Submit evaluation", icon: ClipboardCheck }
+  ],
+  student: [
+    { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { key: "project", label: "My project", icon: FolderKanban },
+    { key: "request", label: "Submit request", icon: ClipboardList },
+    { key: "schedule", label: "My schedule", icon: CalendarClock },
+    { key: "result", label: "My result", icon: ClipboardCheck }
+  ]
+};
+
+function Sidebar({ role, view, setView, onLogout }) {
+  const items = NAV[role] || [];
+  return (
+    <div style={{ width: 224, background: "var(--primary-dark)", padding: "20px 12px", display: "flex", flexDirection: "column", flexShrink: 0 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px 22px" }}>
+        <div style={{ width: 34, height: 34, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+          <AppLogoMark size={34} />
+        </div>
+        <span className="cat-disp" style={{ color: "#fff", fontSize: 16.5, fontWeight: 700 }}>CATaList</span>
+      </div>
+      <div style={{ flex: 1 }}>
+        {items.map((item) => (
+          <div key={item.key} className={`cat-sidebar-item ${view === item.key ? "active" : ""}`} onClick={() => setView(item.key)}>
+            <item.icon size={16} /> {item.label}
+          </div>
+        ))}
+      </div>
+      <div className="cat-sidebar-item" onClick={onLogout}>
+        <LogOut size={16} /> Sign out
+      </div>
+    </div>
+  );
+}
+
+function TopBar({ user, onReset }) {
+  const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
+  const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <div style={{ height: 60, borderBottom: "1px solid var(--border)", background: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0 }}>
+      <div />
+      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+        <button className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }} onClick={onReset}>Reset demo data</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+          <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, fontWeight: 700 }}>
+            {initials}
+          </div>
+          <div>
+            <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.25 }}>{user.name}</div>
+            <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.25 }}>{roleLabels[user.role]}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// page router
+// ---------------------------------------------------------------------------
+function PageRouter(props) {
+  const { role, view } = props;
+  if (role === "adviser") {
+    switch (view) {
+      case "dashboard": return <CoordinatorDashboard {...props} />;
+      case "users": return <UsersPage {...props} />;
+      case "projects": return <ProjectsPage {...props} />;
+      case "requests": return <RequestsPage {...props} />;
+      case "scheduling": return <SchedulingPage {...props} />;
+      case "rooms": return <RoomsPage {...props} />;
+      case "reports": return <ReportsPage {...props} />;
+      case "advisees": return <AdviserAdvisees {...props} />;
+      case "schedules": return <AdviserSchedules {...props} />;
+      default: return null;
+    }
+  }
+  if (role === "panel") {
+    switch (view) {
+      case "dashboard": return <PanelDashboard {...props} />;
+      case "assigned": return <PanelAssigned {...props} />;
+      case "evaluate": return <PanelEvaluate {...props} />;
+      default: return null;
+    }
+  }
+  if (role === "student") {
+    switch (view) {
+      case "dashboard": return <StudentDashboard {...props} />;
+      case "project": return <StudentProject {...props} />;
+      case "request": return <StudentRequest {...props} />;
+      case "schedule": return <StudentSchedule {...props} />;
+      case "result": return <StudentResult {...props} />;
+      default: return null;
+    }
+  }
+  return null;
+}
+
+function PageHeader({ title, subtitle, action }) {
+  return (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+      <div>
+        <h1 className="cat-disp" style={{ fontSize: 21, margin: "0 0 4px" }}>{title}</h1>
+        {subtitle && <p style={{ fontSize: 13.5, color: "var(--muted)", margin: 0 }}>{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// shared lookups
+// ---------------------------------------------------------------------------
+function useLookups(db) {
+  return useMemo(() => {
+    const userById = Object.fromEntries(db.users.map((u) => [u.id, u]));
+    const projectById = Object.fromEntries(db.projects.map((p) => [p.id, p]));
+    const roomById = Object.fromEntries(db.rooms.map((r) => [r.id, r]));
+    const requestById = Object.fromEntries(db.requests.map((r) => [r.id, r]));
+    return { userById, projectById, roomById, requestById };
+  }, [db]);
+}
+
+function projectStudentNames(project, userById) {
+  return project.studentIds.map((id) => userById[id]?.name || "—").join(", ");
+}
+
+// ---------------------------------------------------------------------------
+// ADMIN pages
+// ---------------------------------------------------------------------------
+function CoordinatorDashboard({ db }) {
+  const { projectById, userById } = useLookups(db);
+  const pending = db.requests.filter((r) => r.status === "pending").length;
+  const upcoming = db.schedules.filter((s) => s.status === "scheduled").length;
+  const active = db.projects.filter((p) => p.status === "ongoing").length;
+  const counts = { pending: 0, approved: 0, scheduled: 0, completed: 0, finalized: 0, rejected: 0 };
+  db.requests.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
+
+  const nextDefenses = [...db.schedules]
+    .filter((s) => s.status !== "cancelled")
+    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    .slice(0, 5);
+
+  return (
+    <div>
+      <PageHeader title="Admin dashboard" subtitle="Overview of the defense pipeline across all projects." />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 22 }}>
+        <StatCard label="Active projects" value={active} />
+        <StatCard label="Pending requests" value={pending} highlight={pending > 0} />
+        <StatCard label="Scheduled defenses" value={upcoming} />
+        <StatCard label="Rooms available" value={db.rooms.length} />
+      </div>
+
+      <div className="cat-card" style={{ marginBottom: 20 }}>
+        <p className="cat-label" style={{ marginBottom: 16 }}>Requests by pipeline stage</p>
+        <div style={{ display: "flex", gap: 22, flexWrap: "wrap" }}>
+          {PIPELINE_STAGES.map((s, i) => (
+            <div key={s} style={{ textAlign: "center" }}>
+              <div className="cat-disp" style={{ fontSize: 24 }}>{counts[s] || 0}</div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)" }}>{PIPELINE_LABELS[i]}</div>
+            </div>
+          ))}
+          {counts.rejected > 0 && (
+            <div style={{ textAlign: "center" }}>
+              <div className="cat-disp" style={{ fontSize: 24, color: "#8C2323" }}>{counts.rejected}</div>
+              <div style={{ fontSize: 11.5, color: "var(--muted)" }}>Rejected</div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="cat-card">
+        <p className="cat-label" style={{ marginBottom: 12 }}>Upcoming defenses</p>
+        {nextDefenses.length === 0 ? <EmptyState text="No defenses scheduled yet." /> : (
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Date</th><th>Time</th><th>Room</th><th>Status</th></tr></thead>
+            <tbody>
+              {nextDefenses.map((s) => {
+                const req = db.requests.find((r) => r.id === s.requestId);
+                const proj = req ? projectById[req.projectId] : null;
+                return (
+                  <tr key={s.id}>
+                    <td>{proj?.title || "—"}</td>
+                    <td className="cat-mono">{fmtDate(s.date)}</td>
+                    <td className="cat-mono">{fmtTime(s.time)}</td>
+                    <td>{db.rooms.find((r) => r.id === s.roomId)?.name || "—"}</td>
+                    <td><Badge status={req?.status || s.status} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, highlight }) {
+  return (
+    <div className="cat-stat" style={highlight ? { borderColor: "var(--accent)" } : undefined}>
+      <div className="cat-disp" style={{ fontSize: 26 }}>{value}</div>
+      <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 2 }}>{label}</div>
+    </div>
+  );
+}
+
+function UsersPage({ db, persist, showToast, currentUser }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ name: "", email: "", role: "student" });
+
+  function addUser() {
+    if (!form.name.trim() || !form.email.trim()) { showToast("Enter a name and email.", "error"); return; }
+    const newUser = { id: uid("u"), name: form.name.trim(), email: form.email.trim(), role: form.role, password: ROLE_PASSWORDS[form.role] };
+    persist({ ...db, users: [...db.users, newUser] });
+    showToast(`${newUser.name} added as ${newUser.role}.`);
+    setForm({ name: "", email: "", role: "student" });
+    setShowAdd(false);
+  }
+
+  function removeUser(id) {
+    if (id === currentUser.id) { showToast("You can't remove the account you're signed in with.", "error"); return; }
+    if (!window.confirm("Remove this user? This does not remove them from existing projects or schedules.")) return;
+    persist({ ...db, users: db.users.filter((u) => u.id !== id) });
+    showToast("User removed.");
+  }
+
+  const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
+
+  return (
+    <div>
+      <PageHeader title="Users" subtitle="Everyone who can sign in to CATaList."
+        action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add user</button>} />
+      <div className="cat-card">
+        <table className="cat-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <tbody>
+            {db.users.map((u) => (
+              <tr key={u.id}>
+                <td style={{ fontWeight: 600 }}>{u.name}</td>
+                <td className="cat-mono" style={{ color: "var(--muted)" }}>{u.email}</td>
+                <td>{roleLabels[u.role]}</td>
+                <td style={{ textAlign: "right" }}>
+                  <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label="Remove user"><Trash2 size={14} /></button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showAdd && (
+        <Modal title="Add user" onClose={() => setShowAdd(false)}>
+          <label className="cat-label">Full name</label>
+          <input className="cat-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ marginBottom: 12 }} placeholder="Juan Dela Cruz" />
+          <label className="cat-label">Email</label>
+          <input className="cat-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} style={{ marginBottom: 12 }} placeholder="name@catalist.edu" />
+          <label className="cat-label">Role</label>
+          <select className="cat-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} style={{ marginBottom: 18 }}>
+            <option value="student">Student</option>
+            <option value="adviser">Adviser / Admin</option>
+            <option value="panel">Panel member</option>
+          </select>
+          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={addUser}>Add user</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ProjectsPage({ db, persist, showToast }) {
+  const { userById } = useLookups(db);
+  const [showAdd, setShowAdd] = useState(false);
+  const students = db.users.filter((u) => u.role === "student");
+  const advisers = db.users.filter((u) => u.role === "adviser");
+  const [form, setForm] = useState({ title: "", studentIds: [], adviserId: advisers[0]?.id || "" });
+
+  function toggleStudent(id) {
+    setForm((f) => ({ ...f, studentIds: f.studentIds.includes(id) ? f.studentIds.filter((x) => x !== id) : [...f.studentIds, id] }));
+  }
+
+  function addProject() {
+    if (!form.title.trim()) { showToast("Enter a project title.", "error"); return; }
+    if (form.studentIds.length === 0) { showToast("Select at least one student.", "error"); return; }
+    if (!form.adviserId) { showToast("Assign an adviser.", "error"); return; }
+    const newProject = { id: uid("p"), title: form.title.trim(), studentIds: form.studentIds, adviserId: form.adviserId, status: "ongoing" };
+    persist({ ...db, projects: [...db.projects, newProject] });
+    showToast("Project added.");
+    setForm({ title: "", studentIds: [], adviserId: advisers[0]?.id || "" });
+    setShowAdd(false);
+  }
+
+  return (
+    <div>
+      <PageHeader title="Projects" subtitle="Thesis and capstone groups tracked in the system."
+        action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add project</button>} />
+      <div className="cat-card">
+        <table className="cat-table">
+          <thead><tr><th>Title</th><th>Students</th><th>Adviser</th><th>Status</th></tr></thead>
+          <tbody>
+            {db.projects.map((p) => (
+              <tr key={p.id}>
+                <td style={{ fontWeight: 600, maxWidth: 280 }}>{p.title}</td>
+                <td style={{ maxWidth: 220 }}>{projectStudentNames(p, userById)}</td>
+                <td>{userById[p.adviserId]?.name || "—"}</td>
+                <td><span className="cat-badge" style={{ background: "#DDE3F6", color: "#2B3570" }}>{p.status}</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {showAdd && (
+        <Modal title="Add project" onClose={() => setShowAdd(false)}>
+          <label className="cat-label">Project title</label>
+          <input className="cat-input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} style={{ marginBottom: 12 }} placeholder="e.g. Smart Attendance System" />
+          <label className="cat-label">Students</label>
+          <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10, marginBottom: 12, maxHeight: 140, overflowY: "auto" }}>
+            {students.map((s) => (
+              <label key={s.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "3px 0" }}>
+                <input type="checkbox" checked={form.studentIds.includes(s.id)} onChange={() => toggleStudent(s.id)} /> {s.name}
+              </label>
+            ))}
+          </div>
+          <label className="cat-label">Adviser</label>
+          <select className="cat-select" value={form.adviserId} onChange={(e) => setForm({ ...form, adviserId: e.target.value })} style={{ marginBottom: 18 }}>
+            {advisers.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={addProject}>Add project</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function RequestsPage({ db, persist, showToast }) {
+  const { projectById } = useLookups(db);
+  const [filter, setFilter] = useState("all");
+
+  function updateStatus(reqId, status) {
+    const newRequests = db.requests.map((r) => (r.id === reqId ? { ...r, status } : r));
+    persist({ ...db, requests: newRequests });
+    showToast(status === "approved" ? "Request approved. It's ready to schedule." : "Request rejected.");
+  }
+
+  const filtered = db.requests.filter((r) => filter === "all" || r.status === filter);
+
+  return (
+    <div>
+      <PageHeader title="Defense requests" subtitle="Review and act on requests submitted by students." />
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {["all", "pending", "approved", "scheduled", "completed", "finalized", "rejected"].map((f) => (
+          <button key={f} className="cat-btn cat-btn-ghost" style={filter === f ? { background: "var(--primary)", color: "#fff", borderColor: "var(--primary)" } : undefined} onClick={() => setFilter(f)}>
+            {f === "all" ? "All" : REQUEST_STATUS_LABEL[f] || f}
+          </button>
+        ))}
+      </div>
+      <div className="cat-card">
+        {filtered.length === 0 ? <EmptyState text="No requests in this view." /> : (
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Type</th><th>Preferred date</th><th>Preferred time</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {filtered.map((r) => (
+                <tr key={r.id}>
+                  <td style={{ fontWeight: 600, maxWidth: 260 }}>{projectById[r.projectId]?.title || "—"}</td>
+                  <td>{r.type}</td>
+                  <td className="cat-mono">{fmtDate(r.preferredDate)}</td>
+                  <td className="cat-mono">{fmtTime(r.preferredTime)}</td>
+                  <td><Badge status={r.status} /></td>
+                  <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                    {r.status === "pending" && (
+                      <>
+                        <button className="cat-btn cat-btn-accent" style={{ padding: "6px 10px", marginRight: 6 }} onClick={() => updateStatus(r.id, "approved")}>Approve</button>
+                        <button className="cat-btn cat-btn-danger" style={{ padding: "6px 10px" }} onClick={() => updateStatus(r.id, "rejected")}>Reject</button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SchedulingPage({ db, persist, showToast }) {
+  const { projectById, userById, roomById } = useLookups(db);
+  const [scheduling, setScheduling] = useState(null);
+  const [editing, setEditing] = useState(null);
+
+  const approvedUnscheduled = db.requests.filter((r) => r.status === "approved");
+  const activeSchedules = db.schedules.filter((s) => s.status !== "cancelled");
+
+  function cancelSchedule(schedule) {
+    if (!window.confirm("Cancel this scheduled defense? The request will return to Approved.")) return;
+    const newSchedules = db.schedules.map((s) => (s.id === schedule.id ? { ...s, status: "cancelled" } : s));
+    const newRequests = db.requests.map((r) => (r.id === schedule.requestId ? { ...r, status: "approved" } : r));
+    persist({ ...db, schedules: newSchedules, requests: newRequests });
+    showToast("Schedule cancelled.");
+  }
+
+  return (
+    <div>
+      <PageHeader title="Scheduling" subtitle="Create schedules for approved requests and manage upcoming defenses." />
+
+      <div className="cat-card" style={{ marginBottom: 20 }}>
+        <p className="cat-label" style={{ marginBottom: 12 }}>Approved requests awaiting a schedule</p>
+        {approvedUnscheduled.length === 0 ? <EmptyState text="Nothing waiting to be scheduled." /> : (
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Type</th><th>Preferred</th><th></th></tr></thead>
+            <tbody>
+              {approvedUnscheduled.map((r) => (
+                <tr key={r.id}>
+                  <td style={{ fontWeight: 600, maxWidth: 280 }}>{projectById[r.projectId]?.title}</td>
+                  <td>{r.type}</td>
+                  <td className="cat-mono">{fmtDate(r.preferredDate)} · {fmtTime(r.preferredTime)}</td>
+                  <td style={{ textAlign: "right" }}>
+                    <button className="cat-btn cat-btn-primary" style={{ padding: "6px 12px" }} onClick={() => setScheduling(r)}>Create schedule</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      <div className="cat-card">
+        <p className="cat-label" style={{ marginBottom: 12 }}>Scheduled and completed defenses</p>
+        {activeSchedules.length === 0 ? <EmptyState text="No defenses scheduled yet." /> : (
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Date</th><th>Time</th><th>Room</th><th>Chair</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              {activeSchedules.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map((s) => {
+                const req = db.requests.find((r) => r.id === s.requestId);
+                const proj = req ? projectById[req.projectId] : null;
+                return (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 600, maxWidth: 220 }}>{proj?.title}</td>
+                    <td className="cat-mono">{fmtDate(s.date)}</td>
+                    <td className="cat-mono">{fmtTime(s.time)}</td>
+                    <td>{roomById[s.roomId]?.name}</td>
+                    <td>{userById[s.chairId]?.name}</td>
+                    <td><Badge status={req?.status || s.status} /></td>
+                    <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                      {req?.status === "scheduled" && (
+                        <>
+                          <button className="cat-btn cat-btn-ghost" style={{ padding: "6px 10px", marginRight: 6 }} onClick={() => setEditing(s)}><Pencil size={13} /></button>
+                          <button className="cat-btn cat-btn-danger" style={{ padding: "6px 10px" }} onClick={() => cancelSchedule(s)}>Cancel</button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {scheduling && (
+        <ScheduleModal db={db} request={scheduling} onClose={() => setScheduling(null)} persist={persist} showToast={showToast} />
+      )}
+      {editing && (
+        <ScheduleModal db={db} request={db.requests.find((r) => r.id === editing.requestId)} existing={editing} onClose={() => setEditing(null)} persist={persist} showToast={showToast} />
+      )}
+    </div>
+  );
+}
+
+function ScheduleModal({ db, request, existing, onClose, persist, showToast }) {
+  const { projectById } = useLookups(db);
+  const project = projectById[request.projectId];
+  const panelUsers = db.users.filter((u) => u.role === "panel");
+
+  const [date, setDate] = useState(existing?.date || request.preferredDate);
+  const [time, setTime] = useState(existing?.time || request.preferredTime);
+  const [roomId, setRoomId] = useState(existing?.roomId || db.rooms[0]?.id || "");
+  const [chairId, setChairId] = useState(existing?.chairId || panelUsers[0]?.id || "");
+  const [panelIds, setPanelIds] = useState(existing?.panelIds || []);
+  const [conflicts, setConflicts] = useState([]);
+
+  function togglePanel(id) {
+    setPanelIds((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  }
+
+  function save() {
+    if (!date || !time || !roomId || !chairId) { showToast("Fill in date, time, room, and chairperson.", "error"); return; }
+    if (panelIds.includes(chairId)) { showToast("The chairperson can't also be listed as a panel member.", "error"); return; }
+    if (panelIds.length === 0) { showToast("Assign at least one panel member.", "error"); return; }
+
+    const found = checkConflicts(db, {
+      date, time, roomId, adviserId: project.adviserId, chairId, panelIds,
+      excludeScheduleId: existing?.id
+    });
+    if (found.length) { setConflicts(found); return; }
+
+    let newSchedules;
+    if (existing) {
+      newSchedules = db.schedules.map((s) => (s.id === existing.id ? { ...s, date, time, roomId, chairId, panelIds } : s));
+    } else {
+      const newSchedule = { id: uid("sch"), requestId: request.id, date, time, roomId, chairId, panelIds, adviserId: project.adviserId, status: "scheduled", adviserRemarks: "" };
+      newSchedules = [...db.schedules, newSchedule];
+    }
+    const newRequests = db.requests.map((r) => (r.id === request.id ? { ...r, status: "scheduled" } : r));
+    persist({ ...db, schedules: newSchedules, requests: newRequests });
+    showToast(existing ? "Schedule updated." : "Defense scheduled.");
+    onClose();
+  }
+
+  return (
+    <Modal title={existing ? "Edit schedule" : "Create schedule"} onClose={onClose} width={560}>
+      <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 0, marginBottom: 14 }}>{project?.title} · {request.type} defense</p>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+        <div>
+          <label className="cat-label">Date</label>
+          <input className="cat-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div>
+          <label className="cat-label">Time</label>
+          <input className="cat-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+        </div>
+      </div>
+
+      <label className="cat-label">Room</label>
+      <select className="cat-select" value={roomId} onChange={(e) => setRoomId(e.target.value)} style={{ marginBottom: 12 }}>
+        {db.rooms.map((r) => <option key={r.id} value={r.id}>{r.name} (cap. {r.capacity})</option>)}
+      </select>
+
+      <label className="cat-label">Chairperson</label>
+      <select className="cat-select" value={chairId} onChange={(e) => setChairId(e.target.value)} style={{ marginBottom: 12 }}>
+        {panelUsers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+
+      <label className="cat-label">Panel members</label>
+      <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10, marginBottom: 6, maxHeight: 120, overflowY: "auto" }}>
+        {panelUsers.filter((p) => p.id !== chairId).map((p) => (
+          <label key={p.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, padding: "3px 0" }}>
+            <input type="checkbox" checked={panelIds.includes(p.id)} onChange={() => togglePanel(p.id)} /> {p.name}
+          </label>
+        ))}
+      </div>
+      <p style={{ fontSize: 12, color: "var(--muted)", marginTop: 0, marginBottom: 14 }}>Adviser: {db.users.find((u) => u.id === project?.adviserId)?.name || "—"} (assigned automatically)</p>
+
+      {conflicts.length > 0 && (
+        <div style={{ background: "var(--danger-soft)", border: "1px solid #F0C6C6", borderRadius: 8, padding: "10px 12px", marginBottom: 14 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#8C2323", fontWeight: 700, fontSize: 12.5, marginBottom: 6 }}>
+            <AlertTriangle size={14} /> Scheduling conflict detected
+          </div>
+          {conflicts.map((c, i) => <div key={i} style={{ fontSize: 12.5, color: "#8C2323" }}>· {c}</div>)}
+        </div>
+      )}
+
+      <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={save}>
+        {existing ? "Save changes" : "Confirm schedule"}
+      </button>
+    </Modal>
+  );
+}
+
+function RoomsPage({ db, persist, showToast }) {
+  const [showAdd, setShowAdd] = useState(false);
+  const [form, setForm] = useState({ name: "", capacity: 10 });
+
+  function addRoom() {
+    if (!form.name.trim()) { showToast("Enter a room name.", "error"); return; }
+    persist({ ...db, rooms: [...db.rooms, { id: uid("room"), name: form.name.trim(), capacity: Number(form.capacity) || 1 }] });
+    showToast("Room added.");
+    setForm({ name: "", capacity: 10 });
+    setShowAdd(false);
+  }
+
+  function removeRoom(id) {
+    const inUse = db.schedules.some((s) => s.roomId === id && s.status !== "cancelled");
+    if (inUse) { showToast("This room is used in an active schedule and can't be removed.", "error"); return; }
+    if (!window.confirm("Remove this room?")) return;
+    persist({ ...db, rooms: db.rooms.filter((r) => r.id !== id) });
+    showToast("Room removed.");
+  }
+
+  return (
+    <div>
+      <PageHeader title="Rooms" subtitle="Defense venues available for scheduling."
+        action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add room</button>} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 14 }}>
+        {db.rooms.map((r) => (
+          <div key={r.id} className="cat-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <DoorOpen size={16} color="var(--primary)" />
+                <span style={{ fontWeight: 700, fontSize: 14 }}>{r.name}</span>
+              </div>
+              <button className="cat-btn cat-btn-ghost" style={{ padding: 5 }} onClick={() => removeRoom(r.id)} aria-label="Remove room"><Trash2 size={13} /></button>
+            </div>
+            <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "8px 0 0" }}>Capacity: {r.capacity}</p>
+          </div>
+        ))}
+      </div>
+
+      {showAdd && (
+        <Modal title="Add room" onClose={() => setShowAdd(false)}>
+          <label className="cat-label">Room name</label>
+          <input className="cat-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ marginBottom: 12 }} placeholder="e.g. Room 205" />
+          <label className="cat-label">Capacity</label>
+          <input className="cat-input" type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} style={{ marginBottom: 18 }} />
+          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={addRoom}>Add room</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function ReportsPage({ db }) {
+  const { projectById, userById, roomById } = useLookups(db);
+  const [tab, setTab] = useState("schedule");
+
+  const tabs = [
+    { key: "schedule", label: "Defense schedule" },
+    { key: "panel", label: "Panel assignment" },
+    { key: "status", label: "Student status" },
+    { key: "evaluation", label: "Evaluation" }
+  ];
+
+  function evalSummary(scheduleId) {
+    const evals = db.evaluations.filter((e) => e.scheduleId === scheduleId);
+    if (evals.length === 0) return null;
+    const avg = evals.reduce((sum, e) => sum + Number(e.score), 0) / evals.length;
+    return { avg: Math.round(avg * 10) / 10, count: evals.length };
+  }
+
+  return (
+    <div>
+      <PageHeader title="Reports" subtitle="Generated automatically from current system data." />
+      <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+        {tabs.map((t) => (
+          <button key={t.key} className="cat-btn cat-btn-ghost" style={tab === t.key ? { background: "var(--primary)", color: "#fff", borderColor: "var(--primary)" } : undefined} onClick={() => setTab(t.key)}>
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="cat-card">
+        {tab === "schedule" && (
+          db.schedules.length === 0 ? <EmptyState text="No schedules yet." /> : (
+            <table className="cat-table">
+              <thead><tr><th>Project</th><th>Type</th><th>Date</th><th>Time</th><th>Room</th><th>Status</th></tr></thead>
+              <tbody>
+                {db.schedules.map((s) => {
+                  const req = db.requests.find((r) => r.id === s.requestId);
+                  return (
+                    <tr key={s.id}>
+                      <td>{req ? projectById[req.projectId]?.title : "—"}</td>
+                      <td>{req?.type}</td>
+                      <td className="cat-mono">{fmtDate(s.date)}</td>
+                      <td className="cat-mono">{fmtTime(s.time)}</td>
+                      <td>{roomById[s.roomId]?.name}</td>
+                      <td><Badge status={req?.status || s.status} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
+        )}
+
+        {tab === "panel" && (
+          db.schedules.length === 0 ? <EmptyState text="No panel assignments yet." /> : (
+            <table className="cat-table">
+              <thead><tr><th>Project</th><th>Date</th><th>Chair</th><th>Panel members</th><th>Adviser</th></tr></thead>
+              <tbody>
+                {db.schedules.map((s) => {
+                  const req = db.requests.find((r) => r.id === s.requestId);
+                  return (
+                    <tr key={s.id}>
+                      <td>{req ? projectById[req.projectId]?.title : "—"}</td>
+                      <td className="cat-mono">{fmtDate(s.date)}</td>
+                      <td>{userById[s.chairId]?.name}</td>
+                      <td>{s.panelIds.map((id) => userById[id]?.name).join(", ")}</td>
+                      <td>{userById[s.adviserId]?.name}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
+        )}
+
+        {tab === "status" && (
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Students</th><th>Adviser</th><th>Latest request</th><th>Status</th></tr></thead>
+            <tbody>
+              {db.projects.map((p) => {
+                const reqs = db.requests.filter((r) => r.projectId === p.id);
+                const latest = reqs.sort((a, b) => b.createdAt - a.createdAt)[0];
+                return (
+                  <tr key={p.id}>
+                    <td style={{ maxWidth: 240 }}>{p.title}</td>
+                    <td style={{ maxWidth: 200 }}>{projectStudentNames(p, userById)}</td>
+                    <td>{userById[p.adviserId]?.name}</td>
+                    <td>{latest ? `${latest.type} defense` : "No request yet"}</td>
+                    <td>{latest ? <Badge status={latest.status} /> : <span className="cat-badge" style={{ background: "#eee", color: "#555" }}>No activity</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {tab === "evaluation" && (
+          db.schedules.filter((s) => evalSummary(s.id)).length === 0 ? <EmptyState text="No evaluations submitted yet." /> : (
+            <table className="cat-table">
+              <thead><tr><th>Project</th><th>Date</th><th>Evaluators submitted</th><th>Average score</th><th>Result</th></tr></thead>
+              <tbody>
+                {db.schedules.filter((s) => evalSummary(s.id)).map((s) => {
+                  const req = db.requests.find((r) => r.id === s.requestId);
+                  const summary = evalSummary(s.id);
+                  const required = 1 + s.panelIds.length;
+                  return (
+                    <tr key={s.id}>
+                      <td>{req ? projectById[req.projectId]?.title : "—"}</td>
+                      <td className="cat-mono">{fmtDate(s.date)}</td>
+                      <td>{summary.count} / {required}</td>
+                      <td className="cat-mono">{summary.avg}</td>
+                      <td>
+                        <span className="cat-badge" style={{ background: summary.avg >= 75 ? "#E1F3EA" : "#FBE7E7", color: summary.avg >= 75 ? "#1F6E48" : "#8C2323" }}>
+                          {summary.avg >= 75 ? "Pass" : "Needs revision"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ADVISER pages
+// ---------------------------------------------------------------------------
+function AdviserDashboard({ db, currentUser, setView }) {t
+  const myProjects = db.projects.filter((p) => p.adviserId === currentUser.id);
+  const mySchedules = db.schedules.filter((s) => s.adviserId === currentUser.id && s.status !== "cancelled");
+  return (
+    <div>
+      <PageHeader title={`Welcome, ${currentUser.name}`} subtitle="Your advisees and their defense progress." />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 14, marginBottom: 20 }}>
+        <StatCard label="Advisees" value={myProjects.length} />
+        <StatCard label="Upcoming defenses" value={mySchedules.length} />
+      </div>
+      <div className="cat-card">
+        <p className="cat-label" style={{ marginBottom: 12 }}>Your projects</p>
+        {myProjects.length === 0 ? <EmptyState text="No advisees assigned yet." /> : myProjects.map((p) => {
+          const req = db.requests.filter((r) => r.projectId === p.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+          return (
+            <div key={p.id} style={{ padding: "12px 0", borderBottom: "1px solid var(--border)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                <span style={{ fontWeight: 600, fontSize: 13.5 }}>{p.title}</span>
+                <button className="cat-btn cat-btn-ghost" style={{ padding: "4px 10px", fontSize: 11.5 }} onClick={() => setView("advisees")}>Details</button>
+              </div>
+              {req ? <PipelineStepper status={req.status} /> : <span style={{ fontSize: 12.5, color: "var(--muted)" }}>No defense request submitted yet.</span>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function AdviserAdvisees({ db, currentUser }) {
+  const { userById } = useLookups(db);
+  const myProjects = db.projects.filter((p) => p.adviserId === currentUser.id);
+  return (
+    <div>
+      <PageHeader title="My advisees" subtitle="Projects you are advising." />
+      {myProjects.length === 0 ? <div className="cat-card"><EmptyState text="No advisees assigned yet." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {myProjects.map((p) => {
+            const req = db.requests.filter((r) => r.projectId === p.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+            return (
+              <div key={p.id} className="cat-card">
+                <p style={{ fontWeight: 700, fontSize: 14.5, margin: "0 0 6px" }}>{p.title}</p>
+                <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 14px" }}>Students: {projectStudentNames(p, userById)}</p>
+                {req ? <PipelineStepper status={req.status} /> : <EmptyState text="No defense request submitted yet." />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdviserSchedules({ db, currentUser, persist, showToast }) {
+  const { projectById, roomById, userById } = useLookups(db);
+  const mine = db.schedules.filter((s) => s.adviserId === currentUser.id && s.status !== "cancelled");
+  const [remarksDraft, setRemarksDraft] = useState({});
+
+  function saveRemarks(scheduleId) {
+    const text = remarksDraft[scheduleId];
+    if (text === undefined) return;
+    persist({ ...db, schedules: db.schedules.map((s) => (s.id === scheduleId ? { ...s, adviserRemarks: text } : s)) });
+    showToast("Remarks saved.");
+  }
+
+  return (
+    <div>
+      <PageHeader title="Defense schedules" subtitle="Schedules for the projects you advise." />
+      {mine.length === 0 ? <div className="cat-card"><EmptyState text="No scheduled defenses yet." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {mine.map((s) => {
+            const req = db.requests.find((r) => r.id === s.requestId);
+            const proj = req ? projectById[req.projectId] : null;
+            return (
+              <div key={s.id} className="cat-card">
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+                  <p style={{ fontWeight: 700, fontSize: 14, margin: 0 }}>{proj?.title}</p>
+                  <Badge status={req?.status} />
+                </div>
+                <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 12px" }}>
+                  {fmtDate(s.date)} · {fmtTime(s.time)} · {roomById[s.roomId]?.name} · Chair: {userById[s.chairId]?.name} · Panel: {s.panelIds.map((id) => userById[id]?.name).join(", ")}
+                </p>
+                <label className="cat-label">Remarks (optional)</label>
+                <textarea className="cat-textarea" rows={2} defaultValue={s.adviserRemarks || ""} onChange={(e) => setRemarksDraft((d) => ({ ...d, [s.id]: e.target.value }))} style={{ marginBottom: 8 }} />
+                <button className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }} onClick={() => saveRemarks(s.id)}>Save remarks</button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// PANEL pages
+// ---------------------------------------------------------------------------
+function panelAssignedSchedules(db, userId) {
+  return db.schedules.filter((s) => s.status !== "cancelled" && (s.chairId === userId || s.panelIds.includes(userId)));
+}
+
+function PanelDashboard({ db, currentUser, setView }) {
+  const assigned = panelAssignedSchedules(db, currentUser.id);
+  const pendingEval = assigned.filter((s) => !db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id) && new Date(s.date) <= new Date(Date.now() + 86400000 * 3650));
+  return (
+    <div>
+      <PageHeader title={`Welcome, ${currentUser.name}`} subtitle="Your assigned defenses and pending evaluations." />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 14, marginBottom: 20 }}>
+        <StatCard label="Assigned defenses" value={assigned.length} />
+        <StatCard label="Evaluations pending" value={pendingEval.length} highlight={pendingEval.length > 0} />
+      </div>
+      <div className="cat-card">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <p className="cat-label" style={{ margin: 0 }}>Next up</p>
+          <button className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }} onClick={() => setView("assigned")}>View all</button>
+        </div>
+        {assigned.length === 0 ? <EmptyState text="No defenses assigned yet." /> : (
+          [...assigned].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 4).map((s) => (
+            <div key={s.id} style={{ padding: "9px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
+              <span className="cat-mono">{fmtDate(s.date)} · {fmtTime(s.time)}</span>
+              {s.chairId === currentUser.id && <span className="cat-badge" style={{ background: "#DDE3F6", color: "#2B3570", marginLeft: 8 }}>Chair</span>}
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+function PanelAssigned({ db, currentUser }) {
+  const { projectById, roomById, userById } = useLookups(db);
+  const assigned = panelAssignedSchedules(db, currentUser.id);
+  return (
+    <div>
+      <PageHeader title="Assigned defenses" subtitle="All defenses where you are chair or panel member." />
+      {assigned.length === 0 ? <div className="cat-card"><EmptyState text="No defenses assigned yet." /></div> : (
+        <div className="cat-card">
+          <table className="cat-table">
+            <thead><tr><th>Project</th><th>Date</th><th>Time</th><th>Room</th><th>Role</th><th>Evaluation</th></tr></thead>
+            <tbody>
+              {assigned.map((s) => {
+                const req = db.requests.find((r) => r.id === s.requestId);
+                const proj = req ? projectById[req.projectId] : null;
+                const done = db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id);
+                return (
+                  <tr key={s.id}>
+                    <td>{proj?.title}</td>
+                    <td className="cat-mono">{fmtDate(s.date)}</td>
+                    <td className="cat-mono">{fmtTime(s.time)}</td>
+                    <td>{roomById[s.roomId]?.name}</td>
+                    <td>{s.chairId === currentUser.id ? "Chairperson" : "Panel member"}</td>
+                    <td>{done ? <span className="cat-badge" style={{ background: "#E1F3EA", color: "#1F6E48" }}>Submitted</span> : <span className="cat-badge" style={{ background: "#FCEBD1", color: "#7A4A0A" }}>Pending</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PanelEvaluate({ db, currentUser, persist, showToast }) {
+  const { projectById } = useLookups(db);
+  const assigned = panelAssignedSchedules(db, currentUser.id);
+  const toEvaluate = assigned.filter((s) => !db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id));
+  const [active, setActive] = useState(null);
+  const [score, setScore] = useState(85);
+  const [recommendation, setRecommendation] = useState("Pass");
+  const [comments, setComments] = useState("");
+
+  function submit() {
+    if (!active) return;
+    if (score === "" || Number(score) < 0 || Number(score) > 100) { showToast("Enter a score between 0 and 100.", "error"); return; }
+    const newEval = { id: uid("ev"), scheduleId: active.id, evaluatorId: currentUser.id, score: Number(score), recommendation, comments: comments.trim() };
+    let newDb = { ...db, evaluations: [...db.evaluations, newEval] };
+
+    const required = [active.chairId, ...active.panelIds];
+    const submittedIds = new Set([...db.evaluations.filter((e) => e.scheduleId === active.id).map((e) => e.evaluatorId), currentUser.id]);
+    const allDone = required.every((id) => submittedIds.has(id));
+    if (allDone) {
+      newDb = {
+        ...newDb,
+        schedules: newDb.schedules.map((s) => (s.id === active.id ? { ...s, status: "completed" } : s)),
+        requests: newDb.requests.map((r) => (r.id === active.requestId ? { ...r, status: "completed" } : r))
+      };
+    }
+    persist(newDb);
+    showToast(allDone ? "Evaluation submitted. All panel scores are in." : "Evaluation submitted.");
+    setActive(null);
+    setScore(85);
+    setRecommendation("Pass");
+    setComments("");
+  }
+
+  return (
+    <div>
+      <PageHeader title="Submit evaluation" subtitle="Score and comment on defenses you've attended." />
+      {toEvaluate.length === 0 ? <div className="cat-card"><EmptyState text="Nothing left to evaluate right now." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {toEvaluate.map((s) => {
+            const req = db.requests.find((r) => r.id === s.requestId);
+            const proj = req ? projectById[req.projectId] : null;
+            return (
+              <div key={s.id} className="cat-card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <p style={{ fontWeight: 700, fontSize: 14, margin: "0 0 3px" }}>{proj?.title}</p>
+                    <p className="cat-mono" style={{ fontSize: 12, color: "var(--muted)", margin: 0 }}>{fmtDate(s.date)} · {fmtTime(s.time)}</p>
+                  </div>
+                  <button className="cat-btn cat-btn-primary" onClick={() => setActive(s)}>Evaluate</button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {active && (
+        <Modal title="Submit evaluation" onClose={() => setActive(null)}>
+          <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 0, marginBottom: 16 }}>
+            {projectById[db.requests.find((r) => r.id === active.requestId)?.projectId]?.title}
+          </p>
+          <label className="cat-label">Score (0–100)</label>
+          <input className="cat-input" type="number" min="0" max="100" value={score} onChange={(e) => setScore(e.target.value)} style={{ marginBottom: 12 }} />
+          <label className="cat-label">Recommendation</label>
+          <select className="cat-select" value={recommendation} onChange={(e) => setRecommendation(e.target.value)} style={{ marginBottom: 12 }}>
+            <option>Pass</option>
+            <option>Minor revisions</option>
+            <option>Major revisions</option>
+            <option>Fail</option>
+          </select>
+          <label className="cat-label">Comments</label>
+          <textarea className="cat-textarea" rows={3} value={comments} onChange={(e) => setComments(e.target.value)} style={{ marginBottom: 18 }} placeholder="Optional feedback for the group" />
+          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={submit}>Submit evaluation</button>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// STUDENT pages
+// ---------------------------------------------------------------------------
+function myProject(db, currentUser) {
+  return db.projects.find((p) => p.studentIds.includes(currentUser.id));
+}
+
+function StudentDashboard({ db, currentUser, setView }) {
+  const project = myProject(db, currentUser);
+  const req = project ? db.requests.filter((r) => r.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0] : null;
+
+  return (
+    <div>
+      <PageHeader title={`Welcome, ${currentUser.name}`} subtitle="Track your thesis or capstone defense progress." />
+      {!project ? (
+        <div className="cat-card"><EmptyState text="You're not linked to a project yet. Ask your adviser/admin to add you." /></div>
+      ) : (
+        <>
+          <div className="cat-card" style={{ marginBottom: 16 }}>
+            <p style={{ fontWeight: 700, fontSize: 15, margin: "0 0 4px" }}>{project.title}</p>
+            <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>Adviser: {db.users.find((u) => u.id === project.adviserId)?.name}</p>
+          </div>
+          <div className="cat-card">
+            <p className="cat-label" style={{ marginBottom: 16 }}>Defense progress</p>
+            {req ? <PipelineStepper status={req.status} /> : <EmptyState text="No defense request submitted yet." />}
+            {!req && (
+              <button className="cat-btn cat-btn-accent" style={{ marginTop: 14 }} onClick={() => setView("request")}>Submit a defense request</button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StudentProject({ db, currentUser }) {
+  const { userById } = useLookups(db);
+  const project = myProject(db, currentUser);
+  return (
+    <div>
+      <PageHeader title="My project" />
+      {!project ? <div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div> : (
+        <div className="cat-card">
+          <p style={{ fontWeight: 700, fontSize: 16, margin: "0 0 12px" }}>{project.title}</p>
+          <table className="cat-table">
+            <tbody>
+              <tr><td style={{ color: "var(--muted)", width: 140 }}>Team members</td><td>{projectStudentNames(project, userById)}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Adviser</td><td>{userById[project.adviserId]?.name}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Status</td><td style={{ textTransform: "capitalize" }}>{project.status}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StudentRequest({ db, currentUser, persist, showToast }) {
+  const project = myProject(db, currentUser);
+  const activeReq = project ? db.requests.find((r) => r.projectId === project.id && ["pending", "approved", "scheduled", "completed"].includes(r.status)) : null;
+  const [type, setType] = useState("Proposal");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("");
+  const [notes, setNotes] = useState("");
+
+  function submit() {
+    if (!date || !time) { showToast("Choose a preferred date and time.", "error"); return; }
+    const newReq = { id: uid("req"), projectId: project.id, type, preferredDate: date, preferredTime: time, notes: notes.trim(), status: "pending", createdAt: Date.now() };
+    persist({ ...db, requests: [...db.requests, newReq] });
+    showToast("Defense request submitted.");
+    setDate(""); setTime(""); setNotes("");
+  }
+
+  if (!project) return <div><PageHeader title="Submit request" /><div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div></div>;
+
+  return (
+    <div>
+      <PageHeader title="Submit defense request" />
+      {activeReq ? (
+        <div className="cat-card">
+          <p style={{ margin: "0 0 10px", fontSize: 13.5 }}>You already have an active request for this project.</p>
+          <Badge status={activeReq.status} />
+        </div>
+      ) : (
+        <div className="cat-card" style={{ maxWidth: 480 }}>
+          <label className="cat-label">Defense type</label>
+          <select className="cat-select" value={type} onChange={(e) => setType(e.target.value)} style={{ marginBottom: 12 }}>
+            <option>Proposal</option>
+            <option>Final</option>
+          </select>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginBottom: 12 }}>
+            <div>
+              <label className="cat-label">Preferred date</label>
+              <input className="cat-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div>
+              <label className="cat-label">Preferred time</label>
+              <input className="cat-input" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </div>
+          </div>
+          <label className="cat-label">Notes for the adviser/admin (optional)</label>
+          <textarea className="cat-textarea" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} style={{ marginBottom: 16 }} />
+          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={submit}>Submit request</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StudentSchedule({ db, currentUser }) {
+  const { roomById, userById } = useLookups(db);
+  const project = myProject(db, currentUser);
+  const schedule = project ? db.schedules.find((s) => {
+    const req = db.requests.find((r) => r.id === s.requestId);
+    return req && req.projectId === project.id && s.status !== "cancelled";
+  }) : null;
+
+  return (
+    <div>
+      <PageHeader title="My schedule" />
+      {!schedule ? <div className="cat-card"><EmptyState text="No defense has been scheduled yet." /></div> : (
+        <div className="cat-card">
+          <table className="cat-table">
+            <tbody>
+              <tr><td style={{ color: "var(--muted)", width: 140 }}>Date</td><td className="cat-mono">{fmtDate(schedule.date)}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Time</td><td className="cat-mono">{fmtTime(schedule.time)}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Room</td><td>{roomById[schedule.roomId]?.name}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Chairperson</td><td>{userById[schedule.chairId]?.name}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Panel members</td><td>{schedule.panelIds.map((id) => userById[id]?.name).join(", ")}</td></tr>
+              <tr><td style={{ color: "var(--muted)" }}>Adviser</td><td>{userById[schedule.adviserId]?.name}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function StudentResult({ db, currentUser }) {
+  const { userById } = useLookups(db);
+  const project = myProject(db, currentUser);
+  const schedule = project ? db.schedules.find((s) => {
+    const req = db.requests.find((r) => r.id === s.requestId);
+    return req && req.projectId === project.id && s.status !== "cancelled";
+  }) : null;
+  const evals = schedule ? db.evaluations.filter((e) => e.scheduleId === schedule.id) : [];
+
+  return (
+    <div>
+      <PageHeader title="My result" />
+      {!schedule || evals.length === 0 ? <div className="cat-card"><EmptyState text="No evaluation results yet." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div className="cat-card">
+            <p className="cat-label" style={{ marginBottom: 8 }}>Average score</p>
+            <div className="cat-disp" style={{ fontSize: 30 }}>{Math.round((evals.reduce((s, e) => s + e.score, 0) / evals.length) * 10) / 10}</div>
+          </div>
+          {evals.map((e) => (
+            <div key={e.id} className="cat-card">
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+                <span style={{ fontWeight: 600, fontSize: 13.5 }}>{userById[e.evaluatorId]?.name}</span>
+                <span className="cat-mono" style={{ fontSize: 13 }}>{e.score} / 100</span>
+              </div>
+              <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 6px" }}>{e.recommendation}</p>
+              {e.comments && <p style={{ fontSize: 13, margin: 0 }}>{e.comments}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

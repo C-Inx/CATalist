@@ -1,0 +1,9 @@
+[ BEFORE: Fragmented Silos ]
+(Manual POS Entry)  ─> [ Local Store Server ] ─> (End-of-Day CSV Upload) ─> [ Central Office ERP ]
+(Tenant Sales Log) ─> [ Manual Spreadsheet ] ─> (Email to Leasing Team) ─> [ Billing/Finance Systems ]
+
+[ AFTER: Unified Integration Architecture ]
+[ Retail POS Systems ]  ──────┐
+[ Tenant Sales Portals ] ─────┼─> (Real-Time API Gateway) ─> [ Enterprise Service Bus (ESB) ] ─> [ Unified Cloud ERP / WMS ]
+[ DC Logistics / WMS ]  ──────┘                                                                   │
+                                                                                                  └──> [ Live Management Dashboard ]
