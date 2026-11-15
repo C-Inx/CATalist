@@ -9,6 +9,8 @@
 
 The API creates `catalist_app_state` automatically. It stores the app's current data model in a PostgreSQL `JSONB` row so the existing workflows can persist without changing their UI.
 
+The frontend uses `GET /api/state` to load the stored state and `PUT /api/state` with a JSON `{ "state": { ... } }` body to save it. The API reads `DATABASE_URL` from `.env` locally, or from the hosting provider's environment variables when deployed.
+
 ## Deploy to Render
 
 The production server serves the built frontend and API from one web service.
