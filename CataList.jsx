@@ -806,7 +806,7 @@ function StatCard({ label, value, highlight }) {
   );
 }
 
-function UsersPage({ db, persist, showToast }) {
+function UsersPage({ db, persist, showToast, currentUser }) {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", role: "student" });
 
@@ -819,6 +819,13 @@ function UsersPage({ db, persist, showToast }) {
     setShowAdd(false);
   }
 
+  function removeUser(id) {
+    if (id === currentUser.id) { showToast("You can't remove the account you're signed in with.", "error"); return; }
+    if (!window.confirm("Remove this user? This does not remove them from existing projects or schedules.")) return;
+    persist({ ...db, users: db.users.filter((user) => user.id !== id) });
+    showToast("User removed.");
+  }
+
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
 
   return (
@@ -827,13 +834,20 @@ function UsersPage({ db, persist, showToast }) {
         action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add user</button>} />
       <div className="cat-card">
         <table className="cat-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {db.users.map((u) => (
               <tr key={u.id}>
                 <td style={{ fontWeight: 600 }}>{u.name}</td>
                 <td className="cat-mono" style={{ color: "var(--muted)" }}>{u.email}</td>
                 <td>{roleLabels[u.role]}</td>
+                <td style={{ textAlign: "right" }}>
+                  {u.id !== currentUser.id && u.id !== "u-adv1" && u.email.toLowerCase() !== "maam.grace@catalist.edu" && (
+                    <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label={`Remove ${u.name}`}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
