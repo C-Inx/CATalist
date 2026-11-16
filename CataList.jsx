@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   LayoutDashboard, Users, FolderKanban, CalendarClock, DoorOpen,
   ClipboardList, ClipboardCheck, FileBarChart2, LogOut, Plus, X,
@@ -224,22 +224,8 @@ function seedDB() {
     { id: "u-stu-jobelle", name: "Jobelle", email: "jobelle@catalist.edu", role: "student", password: ROLE_PASSWORDS.student }
   ];
 
-  const projects = [
-    {
-      id: "p-1",
-      title: "CATaList: Thesis and Capstone Defense Scheduling and Panel Management System",
-      studentIds: ["u-stu-francis", "u-stu-bea", "u-stu-gian", "u-stu-jobelle"],
-      adviserId: "u-adv1",
-      status: "ongoing"
-    },
-    {
-      id: "p-2",
-      title: "Inventory Management System for Retail",
-      studentIds: ["u-stu-francis", "u-stu-bea"],
-      adviserId: "u-adv1",
-      status: "ongoing"
-    }
-  ];
+  const projects = [];
+
 
   const rooms = [
     { id: "room-1", name: "Room 301", capacity: 15 },
@@ -247,12 +233,8 @@ function seedDB() {
     { id: "room-3", name: "Computer Lab 1", capacity: 20 }
   ];
 
-  const requests = [
-    {
-      id: "req-1", projectId: "p-2", type: "Proposal", preferredDate: nextWeekday(5), preferredTime: "13:00",
-      notes: "Requesting an afternoon slot if possible.", status: "pending", createdAt: Date.now()
-    }
-  ];
+  const requests = [];
+
 
   return { users, projects, rooms, requests, schedules: [], evaluations: [] };
 }
@@ -305,6 +287,9 @@ function checkConflicts(db, { date, time, roomId, adviserId, chairId, panelIds, 
 // ---------------------------------------------------------------------------
 export default function App() {
   const [db, setDb] = useState(null);
+  const databaseRef = useRef(null);
+  const persistedDatabaseRef = useRef(null);
+  const persistQueueRef = useRef(Promise.resolve());
   const [currentUser, setCurrentUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState("dashboard");
@@ -331,6 +316,8 @@ export default function App() {
         await readApiResult(saveResponse);
       }
 
+      databaseRef.current = loadedDb;
+      persistedDatabaseRef.current = loadedDb;
       setDb(loadedDb);
       const savedSession = sessionStorage.getItem(SESSION_KEY);
       if (savedSession) {
@@ -351,16 +338,30 @@ export default function App() {
   }
 
   async function persist(newDb) {
+    databaseRef.current = newDb;
     setDb(newDb);
-    try {
+
+    const queuedWrite = persistQueueRef.current.catch(() => {}).then(async () => {
       const response = await fetch("/api/state", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ state: newDb })
       });
       await readApiResult(response);
+      persistedDatabaseRef.current = newDb;
+    });
+
+    persistQueueRef.current = queuedWrite;
+
+    try {
+      await queuedWrite;
+      showToast("Changes saved to Neon.");
     } catch (error) {
-      showToast(error.message || "Couldn't save changes to PostgreSQL.", "error");
+      if (databaseRef.current === newDb) {
+        databaseRef.current = persistedDatabaseRef.current;
+        setDb(persistedDatabaseRef.current);
+      }
+      showToast(error.message || "Couldn't save changes to Neon.", "error");
     }
   }
 
@@ -376,12 +377,6 @@ export default function App() {
     sessionStorage.removeItem(SESSION_KEY);
   }
 
-  async function resetDemoData() {
-    if (!window.confirm("Reset all CATaList data back to the demo starting point? This removes every request, schedule, and evaluation.")) return;
-    const fresh = seedDB();
-    await persist(fresh);
-    showToast("Demo data reset.");
-  }
 
   if (loading) {
     return (
@@ -422,7 +417,7 @@ export default function App() {
       <style>{TOKENS}</style>
       <Sidebar role={currentUser.role} view={view} setView={setView} onLogout={logout} />
       <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <TopBar user={currentUser} onReset={resetDemoData} />
+        <TopBar user={currentUser} />
         <div style={{ flex: 1, overflowY: "auto", padding: "22px 26px" }}>
           <PageRouter
             role={currentUser.role}
@@ -640,14 +635,14 @@ function Sidebar({ role, view, setView, onLogout }) {
   );
 }
 
-function TopBar({ user, onReset }) {
+function TopBar({ user }) {
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
     <div style={{ height: 60, borderBottom: "1px solid var(--border)", background: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0 }}>
       <div />
       <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-        <button className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }} onClick={onReset}>Reset demo data</button>
+
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, fontWeight: 700 }}>
             {initials}
@@ -827,7 +822,7 @@ function UsersPage({ db, persist, showToast, currentUser }) {
   function removeUser(id) {
     if (id === currentUser.id) { showToast("You can't remove the account you're signed in with.", "error"); return; }
     if (!window.confirm("Remove this user? This does not remove them from existing projects or schedules.")) return;
-    persist({ ...db, users: db.users.filter((u) => u.id !== id) });
+    persist({ ...db, users: db.users.filter((user) => user.id !== id) });
     showToast("User removed.");
   }
 
@@ -839,7 +834,7 @@ function UsersPage({ db, persist, showToast, currentUser }) {
         action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add user</button>} />
       <div className="cat-card">
         <table className="cat-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {db.users.map((u) => (
               <tr key={u.id}>
@@ -847,13 +842,18 @@ function UsersPage({ db, persist, showToast, currentUser }) {
                 <td className="cat-mono" style={{ color: "var(--muted)" }}>{u.email}</td>
                 <td>{roleLabels[u.role]}</td>
                 <td style={{ textAlign: "right" }}>
-                  <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label="Remove user"><Trash2 size={14} /></button>
+                  {u.id !== currentUser.id && u.id !== "u-adv1" && u.email.toLowerCase() !== "maam.grace@catalist.edu" && (
+                    <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label={`Remove ${u.name}`}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
 
       {showAdd && (
         <Modal title="Add user" onClose={() => setShowAdd(false)}>
