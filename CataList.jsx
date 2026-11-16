@@ -3,7 +3,8 @@ import {
   LayoutDashboard, Users, FolderKanban, CalendarClock, DoorOpen,
   ClipboardList, ClipboardCheck, FileBarChart2, LogOut, Plus, X,
   CheckCircle2, XCircle, AlertTriangle, FlaskConical, Trash2, Pencil,
-  ChevronRight, Beaker, Eye, EyeOff
+  ChevronRight, Beaker, Eye, EyeOff, Sun, Moon
+
 } from "lucide-react";
 
 const SESSION_KEY = "catalist-session-v1";
@@ -31,16 +32,63 @@ const CAT_COLLEGE_LOGO_DATA = `data:image/svg+xml;charset=utf-8,${encodeURICompo
 const TOKENS = `
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
+html, body, #root { margin:0; width:100%; min-height:100%; }
+body { min-width:320px; }
 .cat-root {
   --ink:#161B2E; --surface:#EEF1F7; --card:#FFFFFF; --primary:#2B3570;
   --primary-dark:#1E2554; --primary-light:#4450A0; --accent:#E8A33D;
   --accent-dark:#B87A1E; --accent-soft:#FCEBD1; --success:#2F9E68;
   --success-soft:#E1F3EA; --danger:#D64545; --danger-soft:#FBE7E7;
   --muted:#5B6478; --border:#DFE3ED;
-  font-family:'Inter',sans-serif; color:var(--ink); background:linear-gradient(135deg, #eaf3ff 0%, #dfeaf9 100%);
-  min-height:100vh; width:100vw; height:100vh; box-sizing:border-box;
+  font-family:'Inter',sans-serif; color:var(--ink); color-scheme:light; background:linear-gradient(135deg, #eaf3ff 0%, #dfeaf9 100%);
+  min-height:100vh; min-height:100dvh; width:100%; height:auto; box-sizing:border-box; overflow-x:hidden;
 }
 .cat-root *{box-sizing:border-box;}
+.cat-app-shell { display:flex; min-height:100vh; min-height:100dvh; width:100%; }
+.cat-app-main { flex:1; min-width:0; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; }
+.cat-page-scroll { flex:1; min-width:0; padding:22px 26px; }
+.cat-sidebar { width:224px; flex:0 0 224px; min-height:100vh; min-height:100dvh; background:var(--primary-dark); padding:20px 12px; display:flex; flex-direction:column; }
+.cat-sidebar-brand { display:flex; align-items:center; gap:9px; padding:6px 10px 22px; }
+.cat-sidebar-mark { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.cat-sidebar-nav { flex:1; }
+.cat-sidebar-logout { flex:0 0 auto; }
+.cat-topbar { min-height:60px; border-bottom:1px solid var(--border); background:var(--card); display:flex; align-items:center; justify-content:flex-end; padding:0 24px; flex-shrink:0; }
+.cat-topbar-actions { display:flex; align-items:center; gap:14px; }
+.cat-page-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:20px; }
+.cat-dashboard-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
+.cat-loading-root, .cat-error-root { display:flex; align-items:center; justify-content:center; padding:24px; }
+.cat-login-root { display:flex; flex-direction:column; }
+.cat-login-screen { flex:1; min-height:0; display:flex; flex-direction:column; }
+.cat-login-content { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
+.cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:var(--card); box-shadow:0 28px 70px rgba(22,27,46,0.15); border:1px solid var(--border); animation:floatIn .5s ease both; }
+.cat-login-promo { flex:1 1 46%; background:linear-gradient(180deg,var(--primary) 0%,#24357c 100%); color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; }
+.cat-login-form-panel { flex:1 1 54%; min-width:0; background:var(--card); padding:48px 46px; overflow-y:auto; }
+.cat-login-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px; }
+.cat-theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--ink); font:600 12px 'Inter',sans-serif; white-space:nowrap; cursor:pointer; transition:background .15s ease,border-color .15s ease; }
+.cat-theme-toggle:hover { background:var(--surface); }
+.cat-theme-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.cat-root[data-theme="dark"] {
+  --ink:#EEF2FF; --surface:#222A3B; --card:#171E30; --primary:#596BB8;
+  --primary-dark:#10172A; --primary-light:#AAB7F1; --accent:#F3B24F;
+  --accent-dark:#D89632; --accent-soft:#44351E; --success:#66C99A;
+  --success-soft:#19392B; --danger:#FF8585; --danger-soft:#432727;
+  --muted:#AAB4CA; --border:#343D54;
+  color-scheme:dark; background:linear-gradient(135deg,#111827 0%,#0C1220 100%);
+}
+.cat-root[data-theme="dark"] .cat-card,
+.cat-root[data-theme="dark"] .cat-stat,
+.cat-root[data-theme="dark"] .cat-topbar,
+.cat-root[data-theme="dark"] .cat-login-card,
+.cat-root[data-theme="dark"] .cat-login-form-panel,
+.cat-root[data-theme="dark"] .cat-modal,
+.cat-root[data-theme="dark"] .cat-input,
+.cat-root[data-theme="dark"] .cat-select,
+.cat-root[data-theme="dark"] .cat-textarea {
+  background:var(--card)!important; color:var(--ink)!important; border-color:var(--border)!important;
+}
+.cat-root[data-theme="dark"] .cat-btn-ghost:hover { background:var(--surface); }
+.cat-root[data-theme="dark"] .cat-table th,
+.cat-root[data-theme="dark"] .cat-table td { border-color:var(--border); }
 .cat-disp{font-family:'Space Grotesk',sans-serif;}
 .cat-mono{font-family:'IBM Plex Mono',monospace;}
 @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
@@ -77,7 +125,7 @@ const TOKENS = `
 .cat-table td{padding:11px 12px; border-bottom:1px solid var(--border); vertical-align:top;}
 .cat-table tr:last-child td{border-bottom:none;}
 .cat-badge{display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; padding:3px 9px; border-radius:100px; text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;}
-.cat-sidebar-item{display:flex; align-items:center; gap:10px; padding:10px 14px; border-radius:8px; font-size:13.5px; font-weight:500; color:#C6CBEA; cursor:pointer; margin-bottom:2px; transition:all .15s ease; animation: fadeUp .35s ease both;}
+.cat-sidebar-item{display:flex; align-items:center; gap:10px; padding:10px 14px; border:0; border-radius:8px; background:transparent; width:100%; text-align:left; font-family:inherit; font-size:13.5px; font-weight:500; color:#C6CBEA; cursor:pointer; margin-bottom:2px; transition:all .15s ease; animation: fadeUp .35s ease both;}
 .cat-sidebar-item:hover{background:rgba(255,255,255,0.08); color:#fff; transform:translateX(2px);}
 .cat-sidebar-item.active{background:var(--accent); color:#3A2405; font-weight:700; animation:pulseGlow 2s ease-in-out infinite;}
 .cat-modal-overlay{position:fixed; inset:0; background:rgba(22,27,46,0.55); display:flex; align-items:center; justify-content:center; z-index:50; padding:20px;}
@@ -92,6 +140,46 @@ const TOKENS = `
 .cat-stat:hover{transform:translateY(-2px); box-shadow:0 10px 18px rgba(22,27,46,0.05);}
 .cat-footer{background:var(--primary-dark); color:#C6CBEA; border-top:3px solid var(--accent); padding:12px 26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; flex-shrink:0;}
 .cat-footer-names{display:flex; flex-wrap:wrap; justify-content:center; gap:6px 18px; font-size:12px; text-align:center;}
+@media (max-width:760px) {
+  .cat-app-shell { flex-direction:column; }
+  .cat-sidebar { width:100%; flex:0 0 auto; min-height:0; flex-direction:row; flex-wrap:wrap; align-items:center; gap:8px; padding:10px 12px; }
+  .cat-sidebar-brand { order:1; flex:0 0 auto; padding:0 2px; }
+  .cat-sidebar-nav { order:3; display:flex; flex:1 0 100%; width:100%; min-width:0; overflow-x:auto; scrollbar-width:thin; }
+  .cat-sidebar-item { flex:0 0 auto; width:auto; white-space:nowrap; margin:0; padding:9px 10px; }
+  .cat-sidebar-logout { order:2; flex:0 0 auto; margin-left:auto; }
+  .cat-app-main { min-height:0; }
+  .cat-page-scroll { padding:16px; }
+  .cat-page-header { flex-wrap:wrap; align-items:center; }
+  .cat-dashboard-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .cat-card { overflow-x:auto; }
+  .cat-table { min-width:560px; }
+  .cat-login-content { padding:18px; }
+  .cat-login-card { max-width:560px; flex-direction:column; }
+  .cat-login-promo { padding:28px; }
+  .cat-login-form-panel { padding:28px 24px; }
+}
+@media (max-width:520px) {
+  .cat-sidebar-brand span { display:none; }
+  .cat-sidebar-brand { padding:0; }
+  .cat-sidebar-mark { width:30px; height:30px; }
+  .cat-sidebar-nav .cat-sidebar-item { gap:6px; padding:8px; font-size:12px; }
+  .cat-sidebar-nav .cat-sidebar-item svg { width:14px; height:14px; }
+  .cat-topbar { padding:0 14px; }
+  .cat-topbar-actions { gap:10px; }
+  .cat-theme-toggle { gap:6px; padding:8px; }
+  .cat-theme-toggle span { font-size:11px; }
+  .cat-page-scroll { padding:14px 12px; }
+  .cat-dashboard-stats { gap:8px; }
+  .cat-stat { padding:12px; }
+  .cat-card { padding:14px; }
+  .cat-table { min-width:500px; }
+  .cat-login-content { padding:12px; }
+  .cat-login-card { border-radius:18px; }
+  .cat-login-promo { padding:22px 20px; }
+  .cat-login-promo h1 { font-size:28px!important; }
+  .cat-login-form-panel { padding:22px 20px; }
+  .cat-login-heading h2 { font-size:28px!important; }
+}
 `;
 
 // ---------------------------------------------------------------------------
@@ -295,6 +383,13 @@ export default function App() {
   const [view, setView] = useState("dashboard");
   const [toast, setToast] = useState(null);
   const [databaseError, setDatabaseError] = useState("");
+  const [theme, setTheme] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+  );
+
+  function toggleTheme() {
+    setTheme((currentTheme) => currentTheme === "dark" ? "light" : "dark");
+  }
 
   useEffect(() => { init(); }, []);
 
@@ -380,7 +475,8 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="cat-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: "60px 20px", borderRadius: 0, width: "100vw", height: "100vh" }}>
+      <div className="cat-root cat-loading-root" data-theme={theme}>
+        <style>{TOKENS}</style>
         <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--muted)" }}>
           <FlaskConical size={20} />
           <span>Loading CATaList…</span>
@@ -391,7 +487,7 @@ export default function App() {
 
   if (databaseError) {
     return (
-      <div className="cat-root" style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+      <div className="cat-root cat-error-root" data-theme={theme}>
         <style>{TOKENS}</style>
         <div className="cat-card" style={{ maxWidth: 520 }}>
           <h1 className="cat-disp" style={{ marginTop: 0 }}>Database unavailable</h1>
@@ -405,20 +501,20 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <div className="cat-root" style={{ borderRadius: 0, overflow: "hidden", display: "flex", flexDirection: "column", width: "100vw", height: "100vh" }}>
+      <div className="cat-root cat-login-root" data-theme={theme}>
         <style>{TOKENS}</style>
-        <LoginScreen db={db} onLogin={login} />
+        <LoginScreen db={db} onLogin={login} theme={theme} onToggleTheme={toggleTheme} />
       </div>
     );
   }
 
   return (
-    <div className="cat-root" style={{ borderRadius: 0, overflow: "hidden", display: "flex", minHeight: "100vh", width: "100vw", height: "100vh" }}>
+    <div className="cat-root cat-app-shell" data-theme={theme}>
       <style>{TOKENS}</style>
       <Sidebar role={currentUser.role} view={view} setView={setView} onLogout={logout} />
-      <div style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <TopBar user={currentUser} />
-        <div style={{ flex: 1, overflowY: "auto", padding: "22px 26px" }}>
+      <div className="cat-app-main">
+        <TopBar user={currentUser} theme={theme} onToggleTheme={toggleTheme} />
+        <main className="cat-page-scroll">
           <PageRouter
             role={currentUser.role}
             currentUser={currentUser}
@@ -428,7 +524,7 @@ export default function App() {
             persist={persist}
             showToast={showToast}
           />
-        </div>
+        </main>
         <DevelopersFooter />
       </div>
       {toast && (
@@ -465,7 +561,7 @@ function AppLogoMark({ size = 56 }) {
   );
 }
 
-function LoginScreen({ db, onLogin }) {
+function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
   const [selectedId, setSelectedId] = useState(db.users[0]?.id || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -488,10 +584,10 @@ function LoginScreen({ db, onLogin }) {
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-      <div style={{ flex: 1, minHeight: 0, display: "flex", alignItems: "center", justifyContent: "center", width: "100%", padding: 28, overflowY: "auto" }}>
-        <div style={{ width: "100%", maxWidth: 980, display: "flex", borderRadius: 28, overflow: "hidden", background: "#fff", boxShadow: "0 28px 70px rgba(22,27,46,0.15)", border: "1px solid rgba(223,227,237,0.9)", animation: "floatIn .5s ease both" }}>
-        <div style={{ flex: "1 1 46%", background: "linear-gradient(180deg, var(--primary) 0%, #24357c 100%)", color: "#fff", padding: "48px 42px", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+    <div className="cat-login-screen">
+      <div className="cat-login-content">
+        <div className="cat-login-card">
+        <div className="cat-login-promo">
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 40 }}>
               <div style={{ width: 58, height: 58, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.12)", boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.1)" }}>
@@ -516,9 +612,12 @@ function LoginScreen({ db, onLogin }) {
           </div>
         </div>
 
-        <div style={{ flex: "1 1 54%", background: "#fff", padding: "48px 46px", overflowY: "auto" }}>
+        <div className="cat-login-form-panel">
           <div style={{ maxWidth: 360, margin: "0 auto" }}>
-            <h2 className="cat-disp" style={{ fontSize: 32, margin: "0 0 8px" }}>Sign in</h2>
+            <div className="cat-login-heading">
+              <h2 className="cat-disp" style={{ fontSize: 32, margin: 0 }}>Sign in</h2>
+              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+            </div>
             <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 24px" }}>
               Pick an account to sign in.
             </p>
@@ -614,35 +713,42 @@ const NAV = {
 function Sidebar({ role, view, setView, onLogout }) {
   const items = NAV[role] || [];
   return (
-    <div style={{ width: 224, background: "var(--primary-dark)", padding: "20px 12px", display: "flex", flexDirection: "column", flexShrink: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 10px 22px" }}>
-        <div style={{ width: 34, height: 34, borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <AppLogoMark size={34} />
-        </div>
+    <aside className="cat-sidebar">
+      <div className="cat-sidebar-brand">
+        <div className="cat-sidebar-mark"><AppLogoMark size={34} /></div>
         <span className="cat-disp" style={{ color: "#fff", fontSize: 16.5, fontWeight: 700 }}>CATaList</span>
       </div>
-      <div style={{ flex: 1 }}>
+      <nav className="cat-sidebar-nav" aria-label="Main navigation">
         {items.map((item) => (
-          <div key={item.key} className={`cat-sidebar-item ${view === item.key ? "active" : ""}`} onClick={() => setView(item.key)}>
+          <button key={item.key} type="button" className={`cat-sidebar-item ${view === item.key ? "active" : ""}`} onClick={() => setView(item.key)} aria-current={view === item.key ? "page" : undefined}>
             <item.icon size={16} /> {item.label}
-          </div>
+          </button>
         ))}
-      </div>
-      <div className="cat-sidebar-item" onClick={onLogout}>
+      </nav>
+      <button type="button" className="cat-sidebar-item cat-sidebar-logout" onClick={onLogout}>
         <LogOut size={16} /> Sign out
-      </div>
-    </div>
+      </button>
+    </aside>
   );
 }
 
-function TopBar({ user }) {
+function ThemeToggle({ theme, onToggle }) {
+  const isDark = theme === "dark";
+  return (
+    <button type="button" className="cat-theme-toggle" onClick={onToggle} aria-pressed={isDark} aria-label={`Switch to ${isDark ? "light" : "dark"} mode`} title={`Switch to ${isDark ? "light" : "dark"} mode`}>
+      {isDark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
+      <span>{isDark ? "Light mode" : "Dark mode"}</span>
+    </button>
+  );
+}
+
+function TopBar({ user, theme, onToggleTheme }) {
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
-    <div style={{ height: 60, borderBottom: "1px solid var(--border)", background: "#fff", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", flexShrink: 0 }}>
-      <div />
-      <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-
+    <header className="cat-topbar">
+      <div className="cat-topbar-actions">
+        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
           <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, fontWeight: 700 }}>
             {initials}
@@ -653,7 +759,7 @@ function TopBar({ user }) {
           </div>
         </div>
       </div>
-    </div>
+    </header>
   );
 }
 
@@ -699,7 +805,7 @@ function PageRouter(props) {
 
 function PageHeader({ title, subtitle, action }) {
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20 }}>
+    <div className="cat-page-header">
       <div>
         <h1 className="cat-disp" style={{ fontSize: 21, margin: "0 0 4px" }}>{title}</h1>
         {subtitle && <p style={{ fontSize: 13.5, color: "var(--muted)", margin: 0 }}>{subtitle}</p>}
@@ -745,7 +851,7 @@ function CoordinatorDashboard({ db }) {
   return (
     <div>
       <PageHeader title="Admin dashboard" subtitle="Overview of the defense pipeline across all projects." />
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginBottom: 22 }}>
+      <div className="cat-dashboard-stats">
         <StatCard label="Active projects" value={active} />
         <StatCard label="Pending requests" value={pending} highlight={pending > 0} />
         <StatCard label="Scheduled defenses" value={upcoming} />
