@@ -1522,6 +1522,23 @@ function ScheduleModal({ db, request, existing, onClose, persist, showToast }) {
     if (panelIds.includes(chairId)) { showToast("The chairperson can't also be listed as a panel member.", "error"); return; }
     if (panelIds.length === 0) { showToast("Assign at least one panel member.", "error"); return; }
 
+    const selectedStart = new Date(`${date}T${time}`);
+    if (Number.isNaN(selectedStart.getTime()) || selectedStart.getTime() <= Date.now()) {
+      setConflicts(["Choose a valid future date and time. The selected time must be later than the current time on this computer."]);
+      return;
+    }
+
+    const alreadyTaken = db.schedules.some((schedule) =>
+      schedule.status !== "cancelled" &&
+      schedule.id !== existing?.id &&
+      schedule.date === date &&
+      schedule.time === time
+    );
+    if (alreadyTaken) {
+      setConflicts(["This date and time are already taken by another scheduled defense. Choose a different time."]);
+      return;
+    }
+
     const found = checkConflicts(db, {
       date, time, roomId, adviserId: project.adviserId, chairId, panelIds,
       excludeScheduleId: existing?.id
