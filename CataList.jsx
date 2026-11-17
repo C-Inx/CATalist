@@ -41,10 +41,10 @@ body { min-width:320px; }
 .cat-loading-root, .cat-error-root { display:flex; align-items:center; justify-content:center; padding:24px; }
 .cat-login-root { display:flex; flex-direction:column; }
 .cat-login-screen { position:relative; isolation:isolate; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:#071328; }
-.cat-login-backdrop { position:absolute; inset:0; z-index:0; overflow:hidden; background:radial-gradient(ellipse at 12% 18%,rgba(25,92,180,.24),transparent 42%),radial-gradient(ellipse at 88% 82%,rgba(193,124,37,.16),transparent 38%),linear-gradient(135deg,#071328 0%,#0B1931 54%,#131A2A 100%); pointer-events:none; }
+.cat-login-backdrop { position:absolute; inset:0; z-index:0; overflow:hidden; background:linear-gradient(135deg,rgba(7,12,30,.22),rgba(11,12,30,.16)),url("https://hebbkx1anhila5yf.public.blob.vercel-storage.com/neon-library-dreams-stockcake-DiP9cBPR9lJuGWf86rimBlB7IoQRr6.jpg") center/cover no-repeat; transform-origin:center; animation:catLibraryDrift 36s ease-in-out infinite alternate; pointer-events:none; }
 .cat-login-backdrop::before, .cat-login-backdrop::after { content:""; position:absolute; top:-45%; bottom:-45%; width:34%; border-radius:50%; filter:blur(32px); pointer-events:none; }
 .cat-login-backdrop::before { left:-12%; background:linear-gradient(90deg,transparent,rgba(36,127,255,.08) 24%,rgba(76,158,255,.38) 50%,rgba(36,127,255,.08) 76%,transparent); transform:rotate(34deg); animation:catBlueNeonLoop 15s ease-in-out infinite alternate; }
-.cat-login-backdrop::after { right:-12%; background:linear-gradient(90deg,transparent,rgba(244,166,56,.06) 24%,rgba(255,192,89,.32) 50%,rgba(244,166,56,.06) 76%,transparent); transform:rotate(-34deg); animation:catGoldNeonLoop 18s ease-in-out infinite alternate; }
+.cat-login-backdrop::after { right:-12%; background:linear-gradient(90deg,transparent,rgba(211,64,255,.04) 24%,rgba(226,83,255,.24) 50%,rgba(211,64,255,.04) 76%,transparent); transform:rotate(-34deg); animation:catMagentaNeonLoop 18s ease-in-out infinite alternate; }
 .cat-login-content { position:relative; z-index:2; flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
 .cat-welcome-card { width:min(100%,620px); padding:clamp(28px,5vw,52px) 32px; display:flex; flex-direction:column; align-items:center; gap:20px; border:1px solid rgba(255,255,255,.38); border-radius:28px; background:rgba(13,23,49,.82); color:#fff; box-shadow:0 28px 70px rgba(8,12,25,.38); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); text-align:center; animation:catWelcomeEnter .72s cubic-bezier(.2,.8,.2,1) both; }
 .cat-welcome-card.is-exiting { pointer-events:none; animation:catWelcomeExit .42s ease both; }
@@ -87,10 +87,11 @@ body { min-width:320px; }
 @keyframes catWelcomeEnter { from { opacity:0; transform:translateY(22px) scale(.96); filter:blur(8px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
 @keyframes catWelcomeExit { to { opacity:0; transform:translateY(-14px) scale(.98); filter:blur(6px); } }
 @keyframes catBlueNeonLoop { from { transform:rotate(34deg) translateX(-8%); opacity:.42; } to { transform:rotate(34deg) translateX(16%); opacity:.82; } }
-@keyframes catGoldNeonLoop { from { transform:rotate(-34deg) translateX(12%); opacity:.34; } to { transform:rotate(-34deg) translateX(-14%); opacity:.76; } }
+@keyframes catMagentaNeonLoop { from { transform:rotate(-34deg) translateX(12%); opacity:.34; } to { transform:rotate(-34deg) translateX(-14%); opacity:.76; } }
+@keyframes catLibraryDrift { from { transform:scale(1.03) translate3d(-.25%,0,0); } to { transform:scale(1.1) translate3d(.25%,0,0); } }
 @media (prefers-reduced-motion: reduce) {
   .cat-welcome-card, .cat-login-card { animation:none !important; }
-  .cat-login-backdrop::before, .cat-login-backdrop::after { animation:none !important; }
+  .cat-login-backdrop, .cat-login-backdrop::before, .cat-login-backdrop::after { animation:none !important; }
 }
 @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(43,53,112,0.12);} 50% { box-shadow: 0 0 24px rgba(43,53,112,0.12);} }
 .cat-btn{
