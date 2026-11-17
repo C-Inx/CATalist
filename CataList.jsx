@@ -57,7 +57,7 @@ body { min-width:320px; }
 .cat-login-form-panel .cat-label { color:#D5DFF7; }
 .cat-login-form-panel > div > p { color:#D5DFF7 !important; }
 .cat-login-form-panel .cat-btn-ghost { background:rgba(255,255,255,.1); color:#F1F5FF; border-color:rgba(255,255,255,.24); }
-.cat-login-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px; }
+  .cat-login-heading { display:flex; align-items:flex-start; margin-bottom:8px; }
 .cat-theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--ink); font:600 12px 'Inter',sans-serif; white-space:nowrap; cursor:pointer; transition:background .15s ease,border-color .15s ease; }
 .cat-theme-toggle:hover { background:var(--surface); }
 .cat-theme-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
@@ -662,7 +662,7 @@ export default function App() {
     return (
       <div className="cat-root cat-login-root" data-theme={theme}>
         <style>{TOKENS}</style>
-        <LoginScreen db={db} onLogin={login} theme={theme} onToggleTheme={toggleTheme} />
+        <LoginScreen db={db} onLogin={login} />
       </div>
     );
   }
@@ -743,7 +743,7 @@ function AppLogoMark({ size = 56 }) {
   );
 }
 
-function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
+function LoginScreen({ db, onLogin }) {
   const [selectedId, setSelectedId] = useState(db.users[0]?.id || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -845,7 +845,6 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
           <div style={{ maxWidth: 360, margin: "0 auto" }}>
             <div className="cat-login-heading">
               <h2 ref={loginHeadingRef} tabIndex={-1} className="cat-disp" style={{ fontSize: 32, margin: 0 }}>Sign in</h2>
-              <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             </div>
             <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 24px" }}>
               Pick an account to sign in.
