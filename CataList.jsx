@@ -40,9 +40,11 @@ body { min-width:320px; }
 .cat-dashboard-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
 .cat-loading-root, .cat-error-root { display:flex; align-items:center; justify-content:center; padding:24px; }
 .cat-login-root { display:flex; flex-direction:column; }
-.cat-login-screen { position:relative; isolation:isolate; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
-.cat-login-video { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; object-position:center; }
-.cat-login-backdrop { position:absolute; inset:0; z-index:1; background:linear-gradient(135deg,rgba(8,12,25,.48),rgba(18,26,43,.28)); pointer-events:none; }
+.cat-login-screen { position:relative; isolation:isolate; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; background:#071328; }
+.cat-login-backdrop { position:absolute; inset:0; z-index:0; overflow:hidden; background:radial-gradient(ellipse at 12% 18%,rgba(25,92,180,.24),transparent 42%),radial-gradient(ellipse at 88% 82%,rgba(193,124,37,.16),transparent 38%),linear-gradient(135deg,#071328 0%,#0B1931 54%,#131A2A 100%); pointer-events:none; }
+.cat-login-backdrop::before, .cat-login-backdrop::after { content:""; position:absolute; top:-45%; bottom:-45%; width:34%; border-radius:50%; filter:blur(32px); pointer-events:none; }
+.cat-login-backdrop::before { left:-12%; background:linear-gradient(90deg,transparent,rgba(36,127,255,.08) 24%,rgba(76,158,255,.38) 50%,rgba(36,127,255,.08) 76%,transparent); transform:rotate(34deg); animation:catBlueNeonLoop 15s ease-in-out infinite alternate; }
+.cat-login-backdrop::after { right:-12%; background:linear-gradient(90deg,transparent,rgba(244,166,56,.06) 24%,rgba(255,192,89,.32) 50%,rgba(244,166,56,.06) 76%,transparent); transform:rotate(-34deg); animation:catGoldNeonLoop 18s ease-in-out infinite alternate; }
 .cat-login-content { position:relative; z-index:2; flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
 .cat-welcome-card { width:min(100%,620px); padding:clamp(28px,5vw,52px) 32px; display:flex; flex-direction:column; align-items:center; gap:20px; border:1px solid rgba(255,255,255,.38); border-radius:28px; background:rgba(13,23,49,.82); color:#fff; box-shadow:0 28px 70px rgba(8,12,25,.38); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); text-align:center; animation:catWelcomeEnter .72s cubic-bezier(.2,.8,.2,1) both; }
 .cat-welcome-card.is-exiting { pointer-events:none; animation:catWelcomeExit .42s ease both; }
@@ -84,8 +86,11 @@ body { min-width:320px; }
 @keyframes floatIn { from { opacity:0; transform:translateY(18px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
 @keyframes catWelcomeEnter { from { opacity:0; transform:translateY(22px) scale(.96); filter:blur(8px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
 @keyframes catWelcomeExit { to { opacity:0; transform:translateY(-14px) scale(.98); filter:blur(6px); } }
+@keyframes catBlueNeonLoop { from { transform:rotate(34deg) translateX(-8%); opacity:.42; } to { transform:rotate(34deg) translateX(16%); opacity:.82; } }
+@keyframes catGoldNeonLoop { from { transform:rotate(-34deg) translateX(12%); opacity:.34; } to { transform:rotate(-34deg) translateX(-14%); opacity:.76; } }
 @media (prefers-reduced-motion: reduce) {
   .cat-welcome-card, .cat-login-card { animation:none !important; }
+  .cat-login-backdrop::before, .cat-login-backdrop::after { animation:none !important; }
 }
 @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(43,53,112,0.12);} 50% { box-shadow: 0 0 24px rgba(43,53,112,0.12);} }
 .cat-btn{
@@ -634,7 +639,6 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
       ? "login"
       : "welcome"
   );
-  const backgroundVideoRef = useRef(null);
   const loginHeadingRef = useRef(null);
   const welcomeTimerRef = useRef(null);
   const welcomeExitTimerRef = useRef(null);
@@ -676,21 +680,6 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
     if (entryPhase === "login") loginHeadingRef.current?.focus();
   }, [entryPhase]);
 
-  useEffect(() => {
-    const video = backgroundVideoRef.current;
-    if (!video) return undefined;
-
-    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const syncPlayback = () => {
-      if (motionPreference.matches) video.pause();
-      else if (video.paused) video.play().catch(() => {});
-    };
-
-    syncPlayback();
-    motionPreference.addEventListener("change", syncPlayback);
-    return () => motionPreference.removeEventListener("change", syncPlayback);
-  }, []);
-
   const grouped = useMemo(() => {
     const g = { adviser: [], panel: [], student: [] };
     db.users.forEach((u) => g[u.role]?.push(u));
@@ -709,19 +698,6 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
 
   return (
     <div className="cat-login-screen">
-      <video
-        ref={backgroundVideoRef}
-        className="cat-login-video"
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="metadata"
-        tabIndex={-1}
-        aria-hidden="true"
-      >
-        <source src="/login-background-1117.mp4" type="video/mp4" />
-      </video>
       <div className="cat-login-backdrop" aria-hidden="true" />
       <div className="cat-login-content">
         {entryPhase === "login" ? (
