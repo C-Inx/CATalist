@@ -573,12 +573,12 @@ export default function App() {
           aria-live={toast.type === "error" ? "assertive" : "polite"}
           aria-atomic="true"
           style={{
-            position: "fixed", top: 20, right: 20, width: "min(420px, calc(100vw - 40px))",
-            padding: 16, border: `1px solid var(--border)`, borderLeft: `4px solid ${toast.type === "error" ? "var(--danger)" : "var(--success)"}`,
+            position: "fixed", top: "50%", left: "50%", right: "auto", transform: "translate(-50%, -50%)",
+            width: "min(420px, calc(100vw - 40px))", padding: 16,
+            border: `1px solid var(--border)`, borderLeft: `4px solid ${toast.type === "error" ? "var(--danger)" : "var(--success)"}`,
             borderRadius: 14, background: "var(--card)", color: "var(--ink)",
             boxShadow: "0 16px 44px rgba(10, 18, 38, .22)", display: "grid",
-            gridTemplateColumns: "auto 1fr auto", alignItems: "start", gap: 12, zIndex: 200,
-            animation: "floatIn .24s ease both"
+            gridTemplateColumns: "auto 1fr auto", alignItems: "start", gap: 12, zIndex: 200
           }}
         >
           <div style={{ color: toast.type === "error" ? "var(--danger)" : "var(--success)", paddingTop: 1 }}>
