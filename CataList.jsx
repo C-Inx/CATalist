@@ -50,7 +50,6 @@ body { min-width:320px; }
 .cat-welcome-title { margin:0; font-size:clamp(36px,6vw,54px); line-height:1.05; letter-spacing:-.045em; }
 .cat-welcome-title span { display:block; margin-bottom:10px; color:#F3B24F; font-family:'Inter',sans-serif; font-size:12px; font-weight:700; letter-spacing:.22em; }
 .cat-welcome-copy { max-width:470px; margin:0; color:#DCE5FF; font-size:15px; line-height:1.75; }
-.cat-welcome-continue { margin-top:4px; min-height:46px; }
 .cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:rgba(255,255,255,.12); box-shadow:0 28px 70px rgba(8,12,25,.3); border:1px solid rgba(255,255,255,.32); animation:floatIn .5s ease both; }
 .cat-login-promo { flex:1 1 46%; background:linear-gradient(180deg,var(--primary) 0%,#24357c 100%); color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; }
 .cat-login-form-panel { flex:1 1 54%; min-width:0; background:rgba(255,255,255,.86); color:var(--ink); padding:48px 46px; overflow-y:auto; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
@@ -595,7 +594,7 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
     };
 
     motionPreference.addEventListener("change", skipIntroForReducedMotion);
-    welcomeTimerRef.current = window.setTimeout(continueToSignIn, 3200);
+    welcomeTimerRef.current = window.setTimeout(continueToSignIn, 5000);
 
     return () => {
       window.clearTimeout(welcomeTimerRef.current);
@@ -756,9 +755,6 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
             <p className="cat-welcome-copy">
               The unofficial defense scheduling system of Computer Arts and Technological College Inc.
             </p>
-            <button type="button" className="cat-btn cat-btn-primary cat-welcome-continue" onClick={continueToSignIn}>
-              Continue to sign in <ChevronRight size={16} />
-            </button>
           </section>
         )}
       </div>
