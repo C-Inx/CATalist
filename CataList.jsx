@@ -594,6 +594,11 @@ export default function App() {
     const previousDb = databaseRef.current;
     databaseRef.current = newDb;
     setDb(newDb);
+    const updatedCurrentUser = newDb.users.find((user) => user.id === currentUser?.id);
+    if (updatedCurrentUser) {
+      if (updatedCurrentUser.role !== currentUser?.role) setView("dashboard");
+      setCurrentUser(updatedCurrentUser);
+    }
 
     const queuedWrite = persistQueueRef.current.catch(() => {}).then(async () => {
       const response = await fetch("/api/state", {
@@ -614,6 +619,8 @@ export default function App() {
       if (databaseRef.current === newDb) {
         databaseRef.current = persistedDatabaseRef.current;
         setDb(persistedDatabaseRef.current);
+        const restoredCurrentUser = persistedDatabaseRef.current.users.find((user) => user.id === currentUser?.id);
+        if (restoredCurrentUser) setCurrentUser(restoredCurrentUser);
       }
       showToast(error.message || "Couldn't save changes to Neon.", "error");
     }
@@ -1171,15 +1178,58 @@ function StatCard({ label, value, highlight }) {
 
 function UsersPage({ db, persist, showToast, currentUser }) {
   const [showAdd, setShowAdd] = useState(false);
+  const [editingUserId, setEditingUserId] = useState(null);
   const [form, setForm] = useState({ name: "", email: "", role: "student" });
+  const editingUser = db.users.find((user) => user.id === editingUserId);
+  const emailDomain = "@catalist.edu";
+
+  function closeModal() {
+    setShowAdd(false);
+    setEditingUserId(null);
+    setForm({ name: "", email: "", role: "student" });
+  }
+
+  function validateForm(exceptUserId = null) {
+    const name = form.name.trim();
+    const emailLocalPart = form.email.trim().split("@")[0];
+    if (!name || !emailLocalPart) {
+      showToast("Enter a name and email.", "error");
+      return null;
+    }
+    if (!/^[a-zA-Z0-9._+-]+$/.test(emailLocalPart)) {
+      showToast("Use only letters, numbers, dots, underscores, plus signs, or hyphens before @catalist.edu.", "error");
+      return null;
+    }
+    const email = `${emailLocalPart}${emailDomain}`;
+    if (db.users.some((user) => user.id !== exceptUserId && user.email.toLowerCase() === email.toLowerCase())) {
+      showToast("That email address is already assigned to a user.", "error");
+      return null;
+    }
+    return { name, email };
+  }
 
   function addUser() {
-    if (!form.name.trim() || !form.email.trim()) { showToast("Enter a name and email.", "error"); return; }
-    const newUser = { id: uid("u"), name: form.name.trim(), email: form.email.trim(), role: form.role, password: ROLE_PASSWORDS[form.role] };
+    const details = validateForm();
+    if (!details) return;
+    const newUser = { id: uid("u"), ...details, role: form.role, password: ROLE_PASSWORDS[form.role] };
     persist({ ...db, users: [...db.users, newUser] });
     showToast(`${newUser.name} added as ${newUser.role}.`);
-    setForm({ name: "", email: "", role: "student" });
+    closeModal();
+  }
+
+  function startEditingUser(user) {
+    setForm({ name: user.name, email: user.email.split("@")[0], role: user.role });
+    setEditingUserId(user.id);
     setShowAdd(false);
+  }
+
+  function updateUser() {
+    const details = validateForm(editingUserId);
+    if (!details || !editingUser) return;
+    const updatedUser = { ...editingUser, ...details, role: form.role };
+    persist({ ...db, users: db.users.map((user) => user.id === editingUserId ? updatedUser : user) });
+    showToast(`${updatedUser.name} updated.`);
+    closeModal();
   }
 
   function removeUser(id) {
@@ -1189,12 +1239,18 @@ function UsersPage({ db, persist, showToast, currentUser }) {
     showToast("User removed.");
   }
 
+  function updateEmailLocalPart(value) {
+    setForm({ ...form, email: value.split("@")[0] });
+  }
+
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
+  const modalTitle = editingUser ? "Edit user" : "Add user";
+  const submitForm = editingUser ? updateUser : addUser;
 
   return (
     <div>
       <PageHeader title="Users" subtitle="Everyone who can sign in to CATaList."
-        action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add user</button>} />
+        action={<button className="cat-btn cat-btn-primary" onClick={() => { setForm({ name: "", email: "", role: "student" }); setEditingUserId(null); setShowAdd(true); }}><Plus size={15} /> Add user</button>} />
       <div className="cat-card">
         <table className="cat-table">
           <thead><tr><th>Name</th><th>Email</th><th>Role</th><th aria-label="Actions" /></tr></thead>
@@ -1204,12 +1260,17 @@ function UsersPage({ db, persist, showToast, currentUser }) {
                 <td style={{ fontWeight: 600 }}>{u.name}</td>
                 <td className="cat-mono" style={{ color: "var(--muted)" }}>{u.email}</td>
                 <td>{roleLabels[u.role]}</td>
-                <td style={{ textAlign: "right" }}>
-                  {u.id !== currentUser.id && u.id !== "u-adv1" && u.email.toLowerCase() !== "maam.grace@catalist.edu" && (
-                    <button className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label={`Remove ${u.name}`}>
-                      <Trash2 size={14} />
+                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <button type="button" className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => startEditingUser(u)} aria-label={`Edit ${u.name}`} title={`Edit ${u.name}`}>
+                      <Pencil size={14} />
                     </button>
-                  )}
+                    {u.id !== currentUser.id && u.id !== "u-adv1" && u.email.toLowerCase() !== "maam.grace@catalist.edu" && (
+                      <button type="button" className="cat-btn cat-btn-ghost" style={{ padding: 6 }} onClick={() => removeUser(u.id)} aria-label={`Remove ${u.name}`} title={`Remove ${u.name}`}>
+                        <Trash2 size={14} />
+                      </button>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
@@ -1217,20 +1278,22 @@ function UsersPage({ db, persist, showToast, currentUser }) {
         </table>
       </div>
 
-
-      {showAdd && (
-        <Modal title="Add user" onClose={() => setShowAdd(false)}>
-          <label className="cat-label">Full name</label>
-          <input className="cat-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ marginBottom: 12 }} placeholder="Juan Dela Cruz" />
-          <label className="cat-label">Email</label>
-          <input className="cat-input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} style={{ marginBottom: 12 }} placeholder="name@catalist.edu" />
-          <label className="cat-label">Role</label>
-          <select className="cat-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} style={{ marginBottom: 18 }}>
+      {(showAdd || editingUser) && (
+        <Modal title={modalTitle} onClose={closeModal}>
+          <label className="cat-label" htmlFor="user-name">Full name</label>
+          <input id="user-name" className="cat-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ marginBottom: 12 }} placeholder="Juan Dela Cruz" />
+          <label className="cat-label" htmlFor="user-email">Email</label>
+          <div style={{ display: "flex", alignItems: "stretch", marginBottom: 12 }}>
+            <input id="user-email" className="cat-input" type="text" inputMode="email" autoComplete="off" value={form.email} onChange={(e) => updateEmailLocalPart(e.target.value)} style={{ minWidth: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0 }} placeholder="name" aria-describedby="user-email-domain" />
+            <span id="user-email-domain" className="cat-input" style={{ width: "auto", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", borderLeft: 0, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, background: "var(--surface)", color: "var(--muted)" }}>{emailDomain}</span>
+          </div>
+          <label className="cat-label" htmlFor="user-role">Role</label>
+          <select id="user-role" className="cat-select" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })} style={{ marginBottom: 18 }}>
             <option value="student">Student</option>
             <option value="adviser">Adviser / Admin</option>
             <option value="panel">Panel member</option>
           </select>
-          <button className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={addUser}>Add user</button>
+          <button type="button" className="cat-btn cat-btn-primary" style={{ width: "100%", justifyContent: "center" }} onClick={submitForm}>{editingUser ? "Save changes" : "Add user"}</button>
         </Modal>
       )}
     </div>
