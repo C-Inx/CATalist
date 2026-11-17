@@ -892,21 +892,9 @@ function LoginScreen({ db, onLogin }) {
               </button>
             </div>
 
-            <div style={{ marginTop: 28, borderTop: "1px solid var(--border)", paddingTop: 18 }}>
-              <p className="cat-label" style={{ marginBottom: 10 }}>Quick access</p>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {["u-adv1", "u-panel1", "u-stu-francis"].map((id) => {
-                  const u = db.users.find((x) => x.id === id);
-                  if (!u) return null;
-                  return (
-                    <button key={id} type="button" className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }}
-                      onClick={() => { setSelectedId(id); setPassword(""); setError(""); }}>
-                      {u.name} · {roleLabels[u.role]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            <p style={{ margin: "28px 0 0", paddingTop: 18, borderTop: "1px solid var(--border)", color: "var(--muted)", fontSize: 13, lineHeight: 1.7 }}>
+              CATaList the unofficial defense scheduling system of Computer Arts and Technological College Inc.
+            </p>
           </div>
         </div>
           </div>
