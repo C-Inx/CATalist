@@ -361,7 +361,7 @@ function describeDatabaseChange(previousDb, nextDb) {
       const previousItem = previousById.get(updatedItems[0].id);
       const updatedItem = updatedItems[0];
       if (previousItem.status !== updatedItem.status && REQUEST_STATUS_LABEL[updatedItem.status]) {
-        messages.push(`Request ${REQUEST_STATUS_LABEL[updatedItem.status].toLowerCase()}.`);
+        messages.push(`Request ${REQUEST_STATUS_LABEL[updatedItem.status].toLowerCase()} successfully.`);
       } else {
         messages.push("Request updated successfully.");
       }
@@ -371,7 +371,7 @@ function describeDatabaseChange(previousDb, nextDb) {
     }
   });
 
-  return messages.length ? messages.join(" ") : "Changes saved successfully.";
+  return messages.length ? messages.join(" ") : "Action processed successfully.";
 }
 
 function nextWeekday(offsetDays) {
@@ -468,7 +468,7 @@ export default function App() {
   function showToast(message, type = "info") {
     setToast({ message, type });
     window.clearTimeout(showToast._t);
-    showToast._t = window.setTimeout(() => setToast(null), 3200);
+    showToast._t = window.setTimeout(() => setToast(null), 4_500);
   }
 
   async function persist(newDb) {
@@ -573,13 +573,31 @@ export default function App() {
           aria-live={toast.type === "error" ? "assertive" : "polite"}
           aria-atomic="true"
           style={{
-            position: "fixed", bottom: 20, right: 20, background: toast.type === "error" ? "#8C2323" : "#1E2554",
-            color: "#fff", padding: "11px 16px", borderRadius: 10, fontSize: 13, fontWeight: 500, maxWidth: 320,
-            display: "flex", alignItems: "center", gap: 8, zIndex: 100
+            position: "fixed", top: 20, right: 20, width: "min(420px, calc(100vw - 40px))",
+            padding: 16, border: `1px solid var(--border)`, borderLeft: `4px solid ${toast.type === "error" ? "var(--danger)" : "var(--success)"}`,
+            borderRadius: 14, background: "var(--card)", color: "var(--ink)",
+            boxShadow: "0 16px 44px rgba(10, 18, 38, .22)", display: "grid",
+            gridTemplateColumns: "auto 1fr auto", alignItems: "start", gap: 12, zIndex: 200,
+            animation: "floatIn .24s ease both"
           }}
         >
-          {toast.type === "error" ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
-          {toast.message}
+          <div style={{ color: toast.type === "error" ? "var(--danger)" : "var(--success)", paddingTop: 1 }}>
+            {toast.type === "error" ? <AlertTriangle size={19} aria-hidden="true" /> : <CheckCircle2 size={19} aria-hidden="true" />}
+          </div>
+          <div>
+            <strong style={{ display: "block", fontSize: 13.5, marginBottom: 4 }}>
+              {toast.type === "error" ? "Action could not be completed" : "Action completed successfully"}
+            </strong>
+            <span style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.5 }}>{toast.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            style={{ border: 0, background: "transparent", color: "var(--muted)", padding: 2, cursor: "pointer" }}
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
       )}
     </div>
