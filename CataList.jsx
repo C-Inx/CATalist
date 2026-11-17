@@ -329,6 +329,51 @@ async function readApiResult(response) {
   return result;
 }
 
+function describeDatabaseChange(previousDb, nextDb) {
+  if (!previousDb) return "Changes saved successfully.";
+
+  const collections = {
+    users: { singular: "User", plural: "users" },
+    projects: { singular: "Project", plural: "projects" },
+    rooms: { singular: "Room", plural: "rooms" },
+    requests: { singular: "Request", plural: "requests" },
+    schedules: { singular: "Defense schedule", plural: "defense schedules" },
+    evaluations: { singular: "Evaluation", plural: "evaluations" },
+  };
+  const messages = [];
+
+  Object.entries(collections).forEach(([key, labels]) => {
+    const previousItems = Array.isArray(previousDb[key]) ? previousDb[key] : [];
+    const nextItems = Array.isArray(nextDb[key]) ? nextDb[key] : [];
+    const previousById = new Map(previousItems.map((item) => [item.id, item]));
+    const nextById = new Map(nextItems.map((item) => [item.id, item]));
+    const createdCount = nextItems.filter((item) => !previousById.has(item.id)).length;
+    const deletedCount = previousItems.filter((item) => !nextById.has(item.id)).length;
+    const updatedItems = nextItems.filter((item) => {
+      const previousItem = previousById.get(item.id);
+      return previousItem && JSON.stringify(previousItem) !== JSON.stringify(item);
+    });
+
+    if (createdCount) messages.push(`${createdCount} ${createdCount === 1 ? labels.singular : labels.plural} created successfully.`);
+    if (deletedCount) messages.push(`${deletedCount} ${deletedCount === 1 ? labels.singular : labels.plural} deleted successfully.`);
+
+    if (updatedItems.length === 1 && key === "requests") {
+      const previousItem = previousById.get(updatedItems[0].id);
+      const updatedItem = updatedItems[0];
+      if (previousItem.status !== updatedItem.status && REQUEST_STATUS_LABEL[updatedItem.status]) {
+        messages.push(`Request ${REQUEST_STATUS_LABEL[updatedItem.status].toLowerCase()}.`);
+      } else {
+        messages.push("Request updated successfully.");
+      }
+    } else if (updatedItems.length) {
+      const label = updatedItems.length === 1 ? labels.singular : labels.plural;
+      messages.push(`${updatedItems.length} ${label} updated successfully.`);
+    }
+  });
+
+  return messages.length ? messages.join(" ") : "Changes saved successfully.";
+}
+
 function nextWeekday(offsetDays) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -427,6 +472,7 @@ export default function App() {
   }
 
   async function persist(newDb) {
+    const previousDb = databaseRef.current;
     databaseRef.current = newDb;
     setDb(newDb);
 
@@ -444,7 +490,7 @@ export default function App() {
 
     try {
       await queuedWrite;
-      showToast("Changes saved to Neon.");
+      showToast(describeDatabaseChange(previousDb, newDb));
     } catch (error) {
       if (databaseRef.current === newDb) {
         databaseRef.current = persistedDatabaseRef.current;
@@ -522,12 +568,17 @@ export default function App() {
         <DevelopersFooter />
       </div>
       {toast && (
-        <div style={{
-          position: "absolute", bottom: 20, right: 20, background: toast.type === "error" ? "#8C2323" : "#1E2554",
-          color: "#fff", padding: "11px 16px", borderRadius: 10, fontSize: 13, fontWeight: 500, maxWidth: 320,
-          display: "flex", alignItems: "center", gap: 8, zIndex: 100
-        }}>
-          {toast.type === "error" ? <AlertTriangle size={16} /> : <CheckCircle2 size={16} />}
+        <div
+          role={toast.type === "error" ? "alert" : "status"}
+          aria-live={toast.type === "error" ? "assertive" : "polite"}
+          aria-atomic="true"
+          style={{
+            position: "fixed", bottom: 20, right: 20, background: toast.type === "error" ? "#8C2323" : "#1E2554",
+            color: "#fff", padding: "11px 16px", borderRadius: 10, fontSize: 13, fontWeight: 500, maxWidth: 320,
+            display: "flex", alignItems: "center", gap: 8, zIndex: 100
+          }}
+        >
+          {toast.type === "error" ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
           {toast.message}
         </div>
       )}
