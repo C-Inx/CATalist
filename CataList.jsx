@@ -3,8 +3,7 @@ import {
   LayoutDashboard, Users, FolderKanban, CalendarClock, DoorOpen,
   ClipboardList, ClipboardCheck, FileBarChart2, LogOut, Plus, X,
   CheckCircle2, XCircle, AlertTriangle, FlaskConical, Trash2, Pencil,
-  ChevronRight, Beaker, Eye, EyeOff, Sun, Moon
-
+  ChevronRight, Beaker, Eye, EyeOff, Sun, Moon, Download, Printer
 } from "lucide-react";
 
 const SESSION_KEY = "catalist-session-v1";
@@ -139,6 +138,18 @@ body { min-width:320px; }
 .cat-pipe-node.current{background:var(--accent); border-color:var(--accent-dark); color:#3A2405;}
 .cat-pipe-line{flex:1; height:2px; background:var(--border); min-width:16px;}
 .cat-pipe-line.done{background:var(--primary);}
+.cat-delivery-tracker{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px 18px;}
+.cat-delivery-head{display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:14px;}
+.cat-delivery-steps{display:flex; align-items:flex-start;}
+.cat-delivery-step{flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; position:relative; text-align:center;}
+.cat-delivery-step:not(:last-child)::after{content:""; position:absolute; z-index:0; height:2px; width:calc(100% - 30px); left:calc(50% + 15px); top:14px; background:var(--border);}
+.cat-delivery-step.done:not(:last-child)::after{background:var(--primary);}
+.cat-delivery-node{z-index:1; width:30px; height:30px; display:grid; place-items:center; border:2px solid var(--border); border-radius:50%; background:var(--card); color:var(--muted); font-size:11px; font-weight:700;}
+.cat-delivery-step.done .cat-delivery-node{background:var(--primary); border-color:var(--primary); color:#fff;}
+.cat-delivery-step.current .cat-delivery-node{background:var(--accent); border-color:var(--accent-dark); color:#3A2405; box-shadow:0 0 0 4px var(--accent-soft);}
+.cat-delivery-label{margin-top:7px; color:var(--muted); font-size:10px; line-height:1.35;}
+.cat-report-actions{display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; margin-bottom:14px;}
+@media print{.cat-sidebar,.cat-topbar,.cat-footer,.cat-report-actions,.cat-modal-overlay{display:none!important}.cat-root,.cat-app-main{min-height:0!important;height:auto!important;background:#fff!important;color:#111!important}.cat-page-scroll{padding:0!important}.cat-card,.cat-delivery-tracker,.cat-stat{break-inside:avoid;box-shadow:none!important;border:1px solid #d7d7d7!important;background:#fff!important;color:#111!important}.cat-table th,.cat-table td{color:#111!important;border-color:#d7d7d7!important}}
 .cat-stat{background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px 18px; transition:transform .15s ease, box-shadow .15s ease;}
 .cat-stat:hover{transform:translateY(-2px); box-shadow:0 10px 18px rgba(22,27,46,0.05);}
 .cat-footer{background:var(--primary-dark); color:#C6CBEA; border-top:3px solid var(--accent); padding:12px 26px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; text-align:center; flex-shrink:0;}
@@ -207,6 +218,53 @@ function fmtTime(t) {
   return `${h12}:${String(m).padStart(2, "0")} ${period}`;
 }
 
+function scheduledStart(schedule) {
+  if (!schedule?.date || !schedule?.time) return null;
+  const start = new Date(`${schedule.date}T${schedule.time}`);
+  return Number.isNaN(start.getTime()) ? null : start;
+}
+
+function isEvaluationOpen(schedule, now = Date.now()) {
+  const start = scheduledStart(schedule);
+  return Boolean(start && schedule?.status !== "cancelled" && now >= start.getTime());
+}
+
+function getEvaluationProgress(db, schedule) {
+  const requiredIds = [...new Set([schedule?.chairId, ...(schedule?.panelIds || [])].filter(Boolean))];
+  const evaluations = db.evaluations.filter((evaluation) => evaluation.scheduleId === schedule?.id);
+  const submittedIds = new Set(evaluations.map((evaluation) => evaluation.evaluatorId));
+  const completedCount = requiredIds.filter((id) => submittedIds.has(id)).length;
+  const allComplete = requiredIds.length > 0 && completedCount === requiredIds.length;
+  const scores = evaluations.filter((evaluation) => requiredIds.includes(evaluation.evaluatorId));
+  const average = scores.length
+    ? Math.round((scores.reduce((sum, evaluation) => sum + Number(evaluation.score || 0), 0) / scores.length) * 10) / 10
+    : null;
+  return { requiredIds, evaluations, submittedIds, completedCount, requiredCount: requiredIds.length, allComplete, average };
+}
+
+function useCurrentTime() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
+function exportCsv(fileName, headers, rows) {
+  const escapeCell = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+
 const REQUEST_STATUS_LABEL = {
   pending: "Pending", approved: "Approved", rejected: "Rejected",
   scheduled: "Scheduled", completed: "Evaluated", finalized: "Finalized"
@@ -254,6 +312,58 @@ function PipelineStepper({ status }) {
           {i < PIPELINE_STAGES.length - 1 && <div className={`cat-pipe-line ${i < idx ? "done" : ""}`} style={{ marginBottom: 18 }} />}
         </div>
       ))}
+    </div>
+  );
+}
+
+function DeliveryTracker({ request, schedule, progress, now = Date.now() }) {
+  if (!request) {
+    return <div className="cat-delivery-tracker"><span className="cat-label">Defense tracker</span><p style={{ margin: 0, color: "var(--muted)", fontSize: 13 }}>No defense request has been submitted yet.</p></div>;
+  }
+
+  if (request.status === "rejected") {
+    return <div className="cat-delivery-tracker"><span className="cat-label">Defense tracker</span><Badge status="rejected" /></div>;
+  }
+
+  const isScheduled = Boolean(schedule && schedule.status !== "cancelled");
+  const started = isScheduled && isEvaluationOpen(schedule, now);
+  const finished = Boolean(progress?.allComplete || request.status === "finalized");
+  const stage = finished ? 4 : request.status === "completed" ? 4 : started ? 3 : request.status === "scheduled" ? 2 : request.status === "approved" ? 1 : 0;
+  const steps = ["Request sent", "Approved", "Scheduled", "Defense day", "Evaluation complete"];
+  const statusText = finished ? "All panel evaluations are in" : request.status === "completed" ? "Evaluation complete" : started ? "Defense is in progress" : request.status === "scheduled" ? "Scheduled" : request.status === "approved" ? "Approved" : "Request received";
+
+  return (
+    <section className="cat-delivery-tracker" aria-label="Defense delivery tracker">
+      <div className="cat-delivery-head">
+        <div>
+          <span className="cat-label" style={{ marginBottom: 4 }}>Defense tracker</span>
+          <strong style={{ fontSize: 13.5 }}>{statusText}</strong>
+        </div>
+        {isScheduled && <span className="cat-mono" style={{ color: "var(--muted)", fontSize: 11, textAlign: "right" }}>{fmtDate(schedule.date)} · {fmtTime(schedule.time)}</span>}
+      </div>
+      <div className="cat-delivery-steps" aria-label={`Progress: ${steps[stage]}`}>
+        {steps.map((label, index) => (
+          <div key={label} className={`cat-delivery-step${index < stage ? " done" : ""}${index === stage ? " current" : ""}`}>
+            <span className="cat-delivery-node">{index < stage ? <CheckCircle2 size={15} aria-hidden="true" /> : index + 1}</span>
+            <span className="cat-delivery-label">{label}</span>
+          </div>
+        ))}
+      </div>
+      {isScheduled && !started && !finished && (
+        <p style={{ margin: "12px 0 0", color: "var(--muted)", fontSize: 12 }}>
+          Evaluation opens at the scheduled defense time: {fmtDate(schedule.date)} · {fmtTime(schedule.time)}.
+        </p>
+      )}
+      {progress && <p style={{ margin: "10px 0 0", color: "var(--muted)", fontSize: 12 }}>{progress.completedCount} of {progress.requiredCount} panel evaluations submitted</p>}
+    </section>
+  );
+}
+
+function ReportActions({ fileName, headers, rows }) {
+  return (
+    <div className="cat-report-actions">
+      <button type="button" className="cat-btn cat-btn-ghost" onClick={() => exportCsv(fileName, headers, rows)}><Download size={14} aria-hidden="true" /> Download CSV</button>
+      <button type="button" className="cat-btn cat-btn-ghost" onClick={() => window.print()}><Printer size={14} aria-hidden="true" /> Print</button>
     </div>
   );
 }
@@ -830,7 +940,9 @@ const NAV = {
   panel: [
     { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { key: "assigned", label: "Assigned defenses", icon: ClipboardList },
-    { key: "evaluate", label: "Submit evaluation", icon: ClipboardCheck }
+    { key: "evaluate", label: "Submit evaluation", icon: ClipboardCheck },
+    { key: "summary", label: "Evaluation summaries", icon: FileBarChart2 }
+
   ],
   student: [
     { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -918,6 +1030,7 @@ function PageRouter(props) {
       case "dashboard": return <PanelDashboard {...props} />;
       case "assigned": return <PanelAssigned {...props} />;
       case "evaluate": return <PanelEvaluate {...props} />;
+      case "summary": return <PanelSummary {...props} />;
       default: return null;
     }
   }
@@ -1030,6 +1143,20 @@ function CoordinatorDashboard({ db }) {
           </table>
         )}
       </div>
+
+      <div className="cat-card" style={{ marginTop: 18 }}>
+        <p className="cat-label" style={{ marginBottom: 12 }}>Project delivery tracking</p>
+        {db.projects.length === 0 ? <EmptyState text="Project progress will appear here when groups are added." /> : (
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {db.projects.map((project) => {
+              const request = db.requests.filter((item) => item.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+              const schedule = request ? db.schedules.find((item) => item.requestId === request.id && item.status !== "cancelled") : null;
+              return <div key={project.id}><strong style={{ display: "block", fontSize: 13, marginBottom: 7 }}>{project.title}</strong><DeliveryTracker request={request} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} /></div>;
+            })}
+          </div>
+        )}
+      </div>
+
     </div>
   );
 }
@@ -1466,12 +1593,17 @@ function ReportsPage({ db }) {
     { key: "evaluation", label: "Evaluation" }
   ];
 
-  function evalSummary(scheduleId) {
-    const evals = db.evaluations.filter((e) => e.scheduleId === scheduleId);
-    if (evals.length === 0) return null;
-    const avg = evals.reduce((sum, e) => sum + Number(e.score), 0) / evals.length;
-    return { avg: Math.round(avg * 10) / 10, count: evals.length };
-  }
+  const evaluationData = db.schedules
+    .filter((schedule) => schedule.status !== "cancelled")
+    .map((schedule) => {
+      const request = db.requests.find((item) => item.id === schedule.requestId);
+      return { schedule, request, project: request ? projectById[request.projectId] : null, progress: getEvaluationProgress(db, schedule) };
+    });
+  const evaluationRows = evaluationData.flatMap(({ schedule, request, project, progress }) => progress.requiredIds.map((evaluatorId) => {
+    const evaluation = progress.evaluations.find((item) => item.evaluatorId === evaluatorId);
+    return [project?.title || "", fmtDate(schedule.date), fmtTime(schedule.time), userById[evaluatorId]?.name || "Panel member", evaluation?.score ?? "Pending", evaluation?.recommendation || "", evaluation?.comments || "", `${progress.completedCount}/${progress.requiredCount}`, progress.allComplete ? "Released" : "Awaiting all panel members"];
+  }));
+
 
   return (
     <div>
@@ -1552,32 +1684,33 @@ function ReportsPage({ db }) {
         )}
 
         {tab === "evaluation" && (
-          db.schedules.filter((s) => evalSummary(s.id)).length === 0 ? <EmptyState text="No evaluations submitted yet." /> : (
-            <table className="cat-table">
-              <thead><tr><th>Project</th><th>Date</th><th>Evaluators submitted</th><th>Average score</th><th>Result</th></tr></thead>
-              <tbody>
-                {db.schedules.filter((s) => evalSummary(s.id)).map((s) => {
-                  const req = db.requests.find((r) => r.id === s.requestId);
-                  const summary = evalSummary(s.id);
-                  const required = 1 + s.panelIds.length;
-                  return (
-                    <tr key={s.id}>
-                      <td>{req ? projectById[req.projectId]?.title : "—"}</td>
-                      <td className="cat-mono">{fmtDate(s.date)}</td>
-                      <td>{summary.count} / {required}</td>
-                      <td className="cat-mono">{summary.avg}</td>
-                      <td>
-                        <span className="cat-badge" style={{ background: summary.avg >= 75 ? "#E1F3EA" : "#FBE7E7", color: summary.avg >= 75 ? "#1F6E48" : "#8C2323" }}>
-                          {summary.avg >= 75 ? "Pass" : "Needs revision"}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          evaluationData.length === 0 ? <EmptyState text="No scheduled defenses to report yet." /> : (
+            <div>
+              <ReportActions fileName="catalist-admin-evaluation-report.csv" headers={["Project", "Date", "Time", "Panel member", "Score", "Recommendation", "Comments", "Submitted", "Release status"]} rows={evaluationRows} />
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                {evaluationData.map(({ schedule, project, progress }) => (
+                  <section key={schedule.id} className="cat-card">
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                      <div><strong>{project?.title || "Defense"}</strong><p className="cat-mono" style={{ color: "var(--muted)", fontSize: 11, margin: "4px 0 0" }}>{fmtDate(schedule.date)} · {fmtTime(schedule.time)}</p></div>
+                      <span className="cat-badge" style={{ background: progress.allComplete ? "var(--success-soft)" : "var(--accent-soft)", color: progress.allComplete ? "var(--success)" : "var(--accent-dark)" }}>{progress.completedCount} / {progress.requiredCount} submitted</span>
+                    </div>
+                    <table className="cat-table">
+                      <thead><tr><th>Panel member</th><th>Score</th><th>Recommendation</th><th>Comments</th></tr></thead>
+                      <tbody>
+                        {progress.requiredIds.map((evaluatorId) => {
+                          const evaluation = progress.evaluations.find((item) => item.evaluatorId === evaluatorId);
+                          return <tr key={evaluatorId}><td>{userById[evaluatorId]?.name || "Panel member"}{evaluatorId === schedule.chairId ? " · Chair" : ""}</td><td className="cat-mono">{evaluation ? `${evaluation.score} / 100` : "Pending"}</td><td>{evaluation?.recommendation || "—"}</td><td>{evaluation?.comments || "—"}</td></tr>;
+                        })}
+                      </tbody>
+                    </table>
+                    <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "10px 0 0" }}>{progress.average === null ? "No submissions yet." : `Current average: ${progress.average} / 100.`} {!progress.allComplete && "Student results stay hidden until every panel member submits."}</p>
+                  </section>
+                ))}
+              </div>
+            </div>
           )
         )}
+
       </div>
     </div>
   );
@@ -1617,7 +1750,9 @@ function AdviserDashboard({ db, currentUser, setView }) {t
 
 function AdviserAdvisees({ db, currentUser }) {
   const { userById } = useLookups(db);
+  const now = useCurrentTime();
   const myProjects = db.projects.filter((p) => p.adviserId === currentUser.id);
+
   return (
     <div>
       <PageHeader title="My advisees" subtitle="Projects you are advising." />
@@ -1625,14 +1760,16 @@ function AdviserAdvisees({ db, currentUser }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {myProjects.map((p) => {
             const req = db.requests.filter((r) => r.projectId === p.id).sort((a, b) => b.createdAt - a.createdAt)[0];
+            const schedule = req ? db.schedules.find((item) => item.requestId === req.id && item.status !== "cancelled") : null;
             return (
               <div key={p.id} className="cat-card">
                 <p style={{ fontWeight: 700, fontSize: 14.5, margin: "0 0 6px" }}>{p.title}</p>
                 <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 14px" }}>Students: {projectStudentNames(p, userById)}</p>
-                {req ? <PipelineStepper status={req.status} /> : <EmptyState text="No defense request submitted yet." />}
+                <DeliveryTracker request={req} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} now={now} />
               </div>
             );
           })}
+
         </div>
       )}
     </div>
@@ -1688,8 +1825,10 @@ function panelAssignedSchedules(db, userId) {
 }
 
 function PanelDashboard({ db, currentUser, setView }) {
+  const now = useCurrentTime();
   const assigned = panelAssignedSchedules(db, currentUser.id);
-  const pendingEval = assigned.filter((s) => !db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id) && new Date(s.date) <= new Date(Date.now() + 86400000 * 3650));
+  const pendingEval = assigned.filter((s) => !db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id) && isEvaluationOpen(s, now));
+
   return (
     <div>
       <PageHeader title={`Welcome, ${currentUser.name}`} subtitle="Your assigned defenses and pending evaluations." />
@@ -1703,13 +1842,22 @@ function PanelDashboard({ db, currentUser, setView }) {
           <button className="cat-btn cat-btn-ghost" style={{ fontSize: 12 }} onClick={() => setView("assigned")}>View all</button>
         </div>
         {assigned.length === 0 ? <EmptyState text="No defenses assigned yet." /> : (
-          [...assigned].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 4).map((s) => (
-            <div key={s.id} style={{ padding: "9px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
-              <span className="cat-mono">{fmtDate(s.date)} · {fmtTime(s.time)}</span>
-              {s.chairId === currentUser.id && <span className="cat-badge" style={{ background: "#DDE3F6", color: "#2B3570", marginLeft: 8 }}>Chair</span>}
-            </div>
-          ))
+          [...assigned].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).slice(0, 4).map((schedule) => {
+            const request = db.requests.find((item) => item.id === schedule.requestId);
+            const project = request ? db.projects.find((item) => item.id === request.projectId) : null;
+            const progress = getEvaluationProgress(db, schedule);
+            return (
+              <div key={schedule.id} style={{ padding: "11px 0", borderBottom: "1px solid var(--border)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
+                  <strong style={{ fontSize: 13 }}>{project?.title || "Defense"}</strong>
+                  {schedule.chairId === currentUser.id && <span className="cat-badge" style={{ background: "#DDE3F6", color: "#2B3570" }}>Chair</span>}
+                </div>
+                <DeliveryTracker request={request} schedule={schedule} progress={progress} now={now} />
+              </div>
+            );
+          })
         )}
+
       </div>
     </div>
   );
@@ -1751,8 +1899,10 @@ function PanelAssigned({ db, currentUser }) {
 
 function PanelEvaluate({ db, currentUser, persist, showToast }) {
   const { projectById } = useLookups(db);
+  const now = useCurrentTime();
   const assigned = panelAssignedSchedules(db, currentUser.id);
   const toEvaluate = assigned.filter((s) => !db.evaluations.some((e) => e.scheduleId === s.id && e.evaluatorId === currentUser.id));
+
   const [active, setActive] = useState(null);
   const [score, setScore] = useState(85);
   const [recommendation, setRecommendation] = useState("Pass");
@@ -1760,11 +1910,13 @@ function PanelEvaluate({ db, currentUser, persist, showToast }) {
 
   function submit() {
     if (!active) return;
+    if (!isEvaluationOpen(active, Date.now())) { showToast(`Evaluation opens at ${fmtDate(active.date)} · ${fmtTime(active.time)}.`, "error"); return; }
     if (score === "" || Number(score) < 0 || Number(score) > 100) { showToast("Enter a score between 0 and 100.", "error"); return; }
-    const newEval = { id: uid("ev"), scheduleId: active.id, evaluatorId: currentUser.id, score: Number(score), recommendation, comments: comments.trim() };
+    const newEval = { id: uid("ev"), scheduleId: active.id, evaluatorId: currentUser.id, score: Number(score), recommendation, comments: comments.trim(), submittedAt: new Date().toISOString() };
     let newDb = { ...db, evaluations: [...db.evaluations, newEval] };
 
-    const required = [active.chairId, ...active.panelIds];
+    const required = [...new Set([active.chairId, ...(active.panelIds || [])].filter(Boolean))];
+
     const submittedIds = new Set([...db.evaluations.filter((e) => e.scheduleId === active.id).map((e) => e.evaluatorId), currentUser.id]);
     const allDone = required.every((id) => submittedIds.has(id));
     if (allDone) {
@@ -1784,26 +1936,30 @@ function PanelEvaluate({ db, currentUser, persist, showToast }) {
 
   return (
     <div>
-      <PageHeader title="Submit evaluation" subtitle="Score and comment on defenses you've attended." />
-      {toEvaluate.length === 0 ? <div className="cat-card"><EmptyState text="Nothing left to evaluate right now." /></div> : (
+      <PageHeader title="Submit evaluation" subtitle="Scoring unlocks only when the scheduled defense date and time arrives." />
+      {toEvaluate.length === 0 ? <div className="cat-card"><EmptyState text="No outstanding evaluations. New assignments will appear here." /></div> : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {toEvaluate.map((s) => {
             const req = db.requests.find((r) => r.id === s.requestId);
             const proj = req ? projectById[req.projectId] : null;
+            const progress = getEvaluationProgress(db, s);
+            const open = isEvaluationOpen(s, now);
             return (
               <div key={s.id} className="cat-card">
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 12 }}>
                   <div>
                     <p style={{ fontWeight: 700, fontSize: 14, margin: "0 0 3px" }}>{proj?.title}</p>
                     <p className="cat-mono" style={{ fontSize: 12, color: "var(--muted)", margin: 0 }}>{fmtDate(s.date)} · {fmtTime(s.time)}</p>
                   </div>
-                  <button className="cat-btn cat-btn-primary" onClick={() => setActive(s)}>Evaluate</button>
+                  <button type="button" className="cat-btn cat-btn-primary" disabled={!open} onClick={() => setActive(s)}>{open ? "Evaluate" : "Opens at scheduled time"}</button>
                 </div>
+                <DeliveryTracker request={req} schedule={s} progress={progress} now={now} />
               </div>
             );
           })}
         </div>
       )}
+
 
       {active && (
         <Modal title="Submit evaluation" onClose={() => setActive(null)}>
@@ -1828,6 +1984,66 @@ function PanelEvaluate({ db, currentUser, persist, showToast }) {
   );
 }
 
+function PanelSummary({ db, currentUser }) {
+  const { projectById, userById } = useLookups(db);
+  const now = useCurrentTime();
+  const assigned = panelAssignedSchedules(db, currentUser.id);
+  const reportRows = assigned.flatMap((schedule) => {
+    const request = db.requests.find((item) => item.id === schedule.requestId);
+    const progress = getEvaluationProgress(db, schedule);
+    return progress.requiredIds.map((evaluatorId) => {
+      const evaluation = progress.evaluations.find((item) => item.evaluatorId === evaluatorId);
+      return [
+        request ? projectById[request.projectId]?.title : "",
+        fmtDate(schedule.date),
+        fmtTime(schedule.time),
+        userById[evaluatorId]?.name || "Panel member",
+        evaluation ? evaluation.score : "Pending",
+        evaluation?.recommendation || "",
+        evaluation?.comments || "",
+        progress.allComplete ? "Complete" : "Awaiting panel"
+      ];
+    });
+  });
+
+  return (
+    <div>
+      <PageHeader title="Evaluation summaries" subtitle="Panel-wide evaluation progress and submitted feedback for your assigned defenses." />
+      {assigned.length > 0 && <ReportActions fileName="catalist-panel-evaluation-summary.csv" headers={["Project", "Date", "Time", "Panel member", "Score", "Recommendation", "Comments", "Release status"]} rows={reportRows} />}
+      {assigned.length === 0 ? <div className="cat-card"><EmptyState text="No assigned defenses to summarize." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {assigned.map((schedule) => {
+            const request = db.requests.find((item) => item.id === schedule.requestId);
+            const project = request ? projectById[request.projectId] : null;
+            const progress = getEvaluationProgress(db, schedule);
+            return (
+              <section key={schedule.id} className="cat-card">
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+                  <div><strong>{project?.title || "Defense"}</strong><p className="cat-mono" style={{ color: "var(--muted)", fontSize: 11, margin: "4px 0 0" }}>{fmtDate(schedule.date)} · {fmtTime(schedule.time)}</p></div>
+                  <span className="cat-badge" style={{ background: progress.allComplete ? "var(--success-soft)" : "var(--accent-soft)", color: progress.allComplete ? "var(--success)" : "var(--accent-dark)" }}>{progress.completedCount} / {progress.requiredCount} submitted</span>
+                </div>
+                <DeliveryTracker request={request} schedule={schedule} progress={progress} now={now} />
+                <div style={{ overflowX: "auto", marginTop: 12 }}>
+                  <table className="cat-table">
+                    <thead><tr><th>Panel member</th><th>Score</th><th>Recommendation</th><th>Comments</th></tr></thead>
+                    <tbody>
+                      {progress.requiredIds.map((evaluatorId) => {
+                        const evaluation = progress.evaluations.find((item) => item.evaluatorId === evaluatorId);
+                        return <tr key={evaluatorId}><td>{userById[evaluatorId]?.name || "Panel member"}{evaluatorId === schedule.chairId ? " · Chair" : ""}</td><td className="cat-mono">{evaluation ? `${evaluation.score} / 100` : "Pending"}</td><td>{evaluation?.recommendation || "—"}</td><td>{evaluation?.comments || "—"}</td></tr>;
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                {progress.average !== null && <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "10px 0 0" }}>Panel average: <strong style={{ color: "var(--ink)" }}>{progress.average} / 100</strong>{!progress.allComplete && " · Results remain unreleased to students until everyone submits."}</p>}
+              </section>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
 // STUDENT pages
 // ---------------------------------------------------------------------------
@@ -1836,8 +2052,11 @@ function myProject(db, currentUser) {
 }
 
 function StudentDashboard({ db, currentUser, setView }) {
+  const now = useCurrentTime();
   const project = myProject(db, currentUser);
   const req = project ? db.requests.filter((r) => r.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0] : null;
+  const schedule = req ? db.schedules.find((item) => item.requestId === req.id && item.status !== "cancelled") : null;
+
 
   return (
     <div>
@@ -1851,12 +2070,12 @@ function StudentDashboard({ db, currentUser, setView }) {
             <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>Adviser: {db.users.find((u) => u.id === project.adviserId)?.name}</p>
           </div>
           <div className="cat-card">
-            <p className="cat-label" style={{ marginBottom: 16 }}>Defense progress</p>
-            {req ? <PipelineStepper status={req.status} /> : <EmptyState text="No defense request submitted yet." />}
+            <DeliveryTracker request={req} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} now={now} />
             {!req && (
               <button className="cat-btn cat-btn-accent" style={{ marginTop: 14 }} onClick={() => setView("request")}>Submit a defense request</button>
             )}
           </div>
+
         </>
       )}
     </div>
@@ -1973,30 +2192,42 @@ function StudentSchedule({ db, currentUser }) {
 
 function StudentResult({ db, currentUser }) {
   const { userById } = useLookups(db);
+  const now = useCurrentTime();
   const project = myProject(db, currentUser);
   const schedule = project ? db.schedules.find((s) => {
     const req = db.requests.find((r) => r.id === s.requestId);
     return req && req.projectId === project.id && s.status !== "cancelled";
   }) : null;
-  const evals = schedule ? db.evaluations.filter((e) => e.scheduleId === schedule.id) : [];
+  const progress = schedule ? getEvaluationProgress(db, schedule) : null;
+  const released = Boolean(progress?.allComplete);
+  const evals = released ? progress.evaluations.filter((evaluation) => progress.requiredIds.includes(evaluation.evaluatorId)) : [];
+  const reportRows = evals.map((evaluation) => [userById[evaluation.evaluatorId]?.name || "Panel member", evaluation.score, evaluation.recommendation, evaluation.comments || ""]);
 
   return (
     <div>
-      <PageHeader title="My result" />
-      {!schedule || evals.length === 0 ? <div className="cat-card"><EmptyState text="No evaluation results yet." /></div> : (
+      <PageHeader title="My result" subtitle="Results are released once every assigned panel member has submitted." />
+      {schedule && <div style={{ marginBottom: 14 }}><DeliveryTracker request={db.requests.find((item) => item.id === schedule.requestId)} schedule={schedule} progress={progress} now={now} /></div>}
+      {!schedule ? <div className="cat-card"><EmptyState text="No evaluation results yet." /></div> : !released ? (
+        <div className="cat-card">
+          <p className="cat-label" style={{ marginBottom: 8 }}>Evaluation in progress</p>
+          <p style={{ margin: 0, fontSize: 13.5, color: "var(--muted)" }}>{progress.completedCount} of {progress.requiredCount} panel members have submitted. Your group&apos;s evaluation will be visible when all members are finished.</p>
+        </div>
+      ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <ReportActions fileName="catalist-student-evaluation-result.csv" headers={["Panel member", "Score", "Recommendation", "Comments"]} rows={reportRows} />
           <div className="cat-card">
-            <p className="cat-label" style={{ marginBottom: 8 }}>Average score</p>
-            <div className="cat-disp" style={{ fontSize: 30 }}>{Math.round((evals.reduce((s, e) => s + e.score, 0) / evals.length) * 10) / 10}</div>
+            <p className="cat-label" style={{ marginBottom: 8 }}>Panel average</p>
+            <div className="cat-disp" style={{ fontSize: 30 }}>{progress.average} / 100</div>
+            <p style={{ fontSize: 12, color: "var(--muted)", margin: "4px 0 0" }}>All {progress.requiredCount} panel evaluations are complete.</p>
           </div>
-          {evals.map((e) => (
-            <div key={e.id} className="cat-card">
+          {evals.map((evaluation) => (
+            <div key={evaluation.id} className="cat-card">
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-                <span style={{ fontWeight: 600, fontSize: 13.5 }}>{userById[e.evaluatorId]?.name}</span>
-                <span className="cat-mono" style={{ fontSize: 13 }}>{e.score} / 100</span>
+                <span style={{ fontWeight: 600, fontSize: 13.5 }}>{userById[evaluation.evaluatorId]?.name}</span>
+                <span className="cat-mono" style={{ fontSize: 13 }}>{evaluation.score} / 100</span>
               </div>
-              <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 6px" }}>{e.recommendation}</p>
-              {e.comments && <p style={{ fontSize: 13, margin: 0 }}>{e.comments}</p>}
+              <p style={{ fontSize: 12.5, color: "var(--muted)", margin: "0 0 6px" }}>{evaluation.recommendation}</p>
+              {evaluation.comments && <p style={{ fontSize: 13, margin: 0 }}>{evaluation.comments}</p>}
             </div>
           ))}
         </div>
