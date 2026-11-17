@@ -44,6 +44,13 @@ body { min-width:320px; }
 .cat-login-video { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; object-position:center; }
 .cat-login-backdrop { position:absolute; inset:0; z-index:1; background:linear-gradient(135deg,rgba(8,12,25,.48),rgba(18,26,43,.28)); pointer-events:none; }
 .cat-login-content { position:relative; z-index:2; flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
+.cat-welcome-card { width:min(100%,620px); padding:clamp(28px,5vw,52px) 32px; display:flex; flex-direction:column; align-items:center; gap:20px; border:1px solid rgba(255,255,255,.38); border-radius:28px; background:rgba(13,23,49,.82); color:#fff; box-shadow:0 28px 70px rgba(8,12,25,.38); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); text-align:center; animation:catWelcomeEnter .72s cubic-bezier(.2,.8,.2,1) both; }
+.cat-welcome-card.is-exiting { pointer-events:none; animation:catWelcomeExit .42s ease both; }
+.cat-welcome-logo { width:96px; height:96px; padding:8px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.28); border-radius:24px; background:rgba(255,255,255,.1); box-shadow:0 12px 32px rgba(0,0,0,.16); }
+.cat-welcome-title { margin:0; font-size:clamp(36px,6vw,54px); line-height:1.05; letter-spacing:-.045em; }
+.cat-welcome-title span { display:block; margin-bottom:10px; color:#F3B24F; font-family:'Inter',sans-serif; font-size:12px; font-weight:700; letter-spacing:.22em; }
+.cat-welcome-copy { max-width:470px; margin:0; color:#DCE5FF; font-size:15px; line-height:1.75; }
+.cat-welcome-continue { margin-top:4px; min-height:46px; }
 .cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:rgba(255,255,255,.12); box-shadow:0 28px 70px rgba(8,12,25,.3); border:1px solid rgba(255,255,255,.32); animation:floatIn .5s ease both; }
 .cat-login-promo { flex:1 1 46%; background:linear-gradient(180deg,var(--primary) 0%,#24357c 100%); color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; }
 .cat-login-form-panel { flex:1 1 54%; min-width:0; background:rgba(255,255,255,.86); color:var(--ink); padding:48px 46px; overflow-y:auto; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
@@ -76,6 +83,11 @@ body { min-width:320px; }
 .cat-mono{font-family:'IBM Plex Mono',monospace;}
 @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
 @keyframes floatIn { from { opacity:0; transform:translateY(18px) scale(.98); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes catWelcomeEnter { from { opacity:0; transform:translateY(22px) scale(.96); filter:blur(8px); } to { opacity:1; transform:translateY(0) scale(1); filter:blur(0); } }
+@keyframes catWelcomeExit { to { opacity:0; transform:translateY(-14px) scale(.98); filter:blur(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .cat-welcome-card, .cat-login-card { animation:none !important; }
+}
 @keyframes pulseGlow { 0%, 100% { box-shadow: 0 0 0 rgba(43,53,112,0.12);} 50% { box-shadow: 0 0 24px rgba(43,53,112,0.12);} }
 .cat-btn{
   font-family:'Inter',sans-serif; font-weight:600; font-size:13px; border-radius:8px;
@@ -549,7 +561,52 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [entryPhase, setEntryPhase] = useState(() =>
+    typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "login"
+      : "welcome"
+  );
   const backgroundVideoRef = useRef(null);
+  const loginHeadingRef = useRef(null);
+  const welcomeTimerRef = useRef(null);
+  const welcomeExitTimerRef = useRef(null);
+  const welcomeTransitionStartedRef = useRef(false);
+
+  function continueToSignIn() {
+    if (welcomeTransitionStartedRef.current) return;
+    welcomeTransitionStartedRef.current = true;
+    window.clearTimeout(welcomeTimerRef.current);
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setEntryPhase("login");
+      return;
+    }
+
+    setEntryPhase("exiting");
+    welcomeExitTimerRef.current = window.setTimeout(() => setEntryPhase("login"), 420);
+  }
+
+  useEffect(() => {
+    if (entryPhase === "login") return undefined;
+
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const skipIntroForReducedMotion = (event) => {
+      if (event.matches) continueToSignIn();
+    };
+
+    motionPreference.addEventListener("change", skipIntroForReducedMotion);
+    welcomeTimerRef.current = window.setTimeout(continueToSignIn, 3200);
+
+    return () => {
+      window.clearTimeout(welcomeTimerRef.current);
+      window.clearTimeout(welcomeExitTimerRef.current);
+      motionPreference.removeEventListener("change", skipIntroForReducedMotion);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (entryPhase === "login") loginHeadingRef.current?.focus();
+  }, [entryPhase]);
 
   useEffect(() => {
     const video = backgroundVideoRef.current;
@@ -599,6 +656,7 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
       </video>
       <div className="cat-login-backdrop" aria-hidden="true" />
       <div className="cat-login-content">
+        {entryPhase === "login" ? (
         <div className="cat-login-card">
         <div className="cat-login-promo">
           <div>
@@ -628,7 +686,7 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
         <div className="cat-login-form-panel">
           <div style={{ maxWidth: 360, margin: "0 auto" }}>
             <div className="cat-login-heading">
-              <h2 className="cat-disp" style={{ fontSize: 32, margin: 0 }}>Sign in</h2>
+              <h2 ref={loginHeadingRef} tabIndex={-1} className="cat-disp" style={{ fontSize: 32, margin: 0 }}>Sign in</h2>
               <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             </div>
             <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 24px" }}>
@@ -687,7 +745,22 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
             </div>
           </div>
         </div>
-        </div>
+          </div>
+        ) : (
+          <section className={`cat-welcome-card${entryPhase === "exiting" ? " is-exiting" : ""}`} aria-labelledby="cat-welcome-title">
+            <div className="cat-welcome-logo"><AppLogoMark size={80} /></div>
+            <h1 id="cat-welcome-title" className="cat-welcome-title cat-disp">
+              <span>WELCOME TO</span>
+              CATaList
+            </h1>
+            <p className="cat-welcome-copy">
+              The unofficial defense scheduling system of Computer Arts and Technological College Inc.
+            </p>
+            <button type="button" className="cat-btn cat-btn-primary cat-welcome-continue" onClick={continueToSignIn}>
+              Continue to sign in <ChevronRight size={16} />
+            </button>
+          </section>
+        )}
       </div>
       <DevelopersFooter />
     </div>
