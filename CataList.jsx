@@ -58,11 +58,13 @@ body { min-width:320px; }
 .cat-dashboard-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:22px; }
 .cat-loading-root, .cat-error-root { display:flex; align-items:center; justify-content:center; padding:24px; }
 .cat-login-root { display:flex; flex-direction:column; }
-.cat-login-screen { flex:1; min-height:0; display:flex; flex-direction:column; }
-.cat-login-content { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
-.cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:var(--card); box-shadow:0 28px 70px rgba(22,27,46,0.15); border:1px solid var(--border); animation:floatIn .5s ease both; }
+.cat-login-screen { position:relative; isolation:isolate; flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; }
+.cat-login-video { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+.cat-login-backdrop { position:absolute; inset:0; z-index:1; background:linear-gradient(135deg,rgba(8,12,25,.48),rgba(18,26,43,.28)); pointer-events:none; }
+.cat-login-content { position:relative; z-index:2; flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
+.cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:rgba(255,255,255,.12); box-shadow:0 28px 70px rgba(8,12,25,.3); border:1px solid rgba(255,255,255,.32); animation:floatIn .5s ease both; }
 .cat-login-promo { flex:1 1 46%; background:linear-gradient(180deg,var(--primary) 0%,#24357c 100%); color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; }
-.cat-login-form-panel { flex:1 1 54%; min-width:0; background:var(--card); padding:48px 46px; overflow-y:auto; }
+.cat-login-form-panel { flex:1 1 54%; min-width:0; background:rgba(255,255,255,.86); color:var(--ink); padding:48px 46px; overflow-y:auto; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
 .cat-login-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:8px; }
 .cat-theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--ink); font:600 12px 'Inter',sans-serif; white-space:nowrap; cursor:pointer; transition:background .15s ease,border-color .15s ease; }
 .cat-theme-toggle:hover { background:var(--surface); }
@@ -78,14 +80,13 @@ body { min-width:320px; }
 .cat-root[data-theme="dark"] .cat-card,
 .cat-root[data-theme="dark"] .cat-stat,
 .cat-root[data-theme="dark"] .cat-topbar,
-.cat-root[data-theme="dark"] .cat-login-card,
-.cat-root[data-theme="dark"] .cat-login-form-panel,
 .cat-root[data-theme="dark"] .cat-modal,
 .cat-root[data-theme="dark"] .cat-input,
 .cat-root[data-theme="dark"] .cat-select,
 .cat-root[data-theme="dark"] .cat-textarea {
   background:var(--card)!important; color:var(--ink)!important; border-color:var(--border)!important;
 }
+.cat-root[data-theme="dark"] .cat-login-form-panel { background:rgba(17,24,39,.8)!important; border-color:rgba(255,255,255,.16)!important; }
 .cat-root[data-theme="dark"] .cat-btn-ghost:hover { background:var(--surface); }
 .cat-root[data-theme="dark"] .cat-table th,
 .cat-root[data-theme="dark"] .cat-table td { border-color:var(--border); }
@@ -566,6 +567,22 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const backgroundVideoRef = useRef(null);
+
+  useEffect(() => {
+    const video = backgroundVideoRef.current;
+    if (!video) return undefined;
+
+    const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncPlayback = () => {
+      if (motionPreference.matches) video.pause();
+      else if (video.paused) video.play().catch(() => {});
+    };
+
+    syncPlayback();
+    motionPreference.addEventListener("change", syncPlayback);
+    return () => motionPreference.removeEventListener("change", syncPlayback);
+  }, []);
 
   const grouped = useMemo(() => {
     const g = { adviser: [], panel: [], student: [] };
@@ -585,6 +602,20 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
 
   return (
     <div className="cat-login-screen">
+      <video
+        ref={backgroundVideoRef}
+        className="cat-login-video"
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        tabIndex={-1}
+        aria-hidden="true"
+      >
+        <source src="/login-background.mp4" type="video/mp4" />
+      </video>
+      <div className="cat-login-backdrop" aria-hidden="true" />
       <div className="cat-login-content">
         <div className="cat-login-card">
         <div className="cat-login-promo">
