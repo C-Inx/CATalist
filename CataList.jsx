@@ -1921,10 +1921,15 @@ function StudentRequest({ db, currentUser, persist, showToast }) {
     setDate(""); setTime(""); setNotes("");
   }
 
-  if (!project) return <div><PageHeader title="Submit request" /><div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div></div>;
+  if (!project) return (
+    <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
+      <PageHeader title="Submit request" />
+      <div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div>
+    </div>
+  );
 
   return (
-    <div>
+    <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
       <PageHeader title="Submit defense request" />
       {activeReq ? (
         <div className="cat-card">
@@ -1932,7 +1937,7 @@ function StudentRequest({ db, currentUser, persist, showToast }) {
           <Badge status={activeReq.status} />
         </div>
       ) : (
-        <div className="cat-card" style={{ maxWidth: 480 }}>
+        <div className="cat-card">
           <label className="cat-label">Defense type</label>
           <select className="cat-select" value={type} onChange={(e) => setType(e.target.value)} style={{ marginBottom: 12 }}>
             <option>Proposal</option>
