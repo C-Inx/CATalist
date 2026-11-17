@@ -46,15 +46,15 @@ body { min-width:320px; }
 .cat-login-backdrop::before { left:-12%; background:linear-gradient(90deg,transparent,rgba(36,127,255,.14) 24%,rgba(76,158,255,.52) 50%,rgba(36,127,255,.14) 76%,transparent); transform:rotate(34deg); animation:catBlueNeonLoop 15s ease-in-out infinite alternate; }
 .cat-login-backdrop::after { right:-12%; background:linear-gradient(90deg,transparent,rgba(255,174,53,.12) 24%,rgba(255,197,92,.48) 50%,rgba(255,174,53,.12) 76%,transparent); transform:rotate(-34deg); animation:catGoldNeonLoop 18s ease-in-out infinite alternate; }
 .cat-login-content { position:relative; z-index:2; flex:1; min-width:0; display:flex; align-items:center; justify-content:center; padding:28px; overflow-y:auto; }
-.cat-welcome-card { width:min(100%,620px); padding:clamp(28px,5vw,52px) 32px; display:flex; flex-direction:column; align-items:center; gap:20px; border:0; border-radius:28px; background:transparent; color:#fff; box-shadow:none; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); text-align:center; animation:catWelcomeEnter .72s cubic-bezier(.2,.8,.2,1) both; }
+.cat-welcome-card { width:min(100%,620px); padding:clamp(28px,5vw,52px) 32px; display:flex; flex-direction:column; align-items:center; gap:20px; border:0; border-radius:28px; background:rgba(7,17,38,.52); color:#fff; box-shadow:0 24px 64px rgba(3,9,23,.24); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); text-align:center; animation:catWelcomeEnter .72s cubic-bezier(.2,.8,.2,1) both; }
 .cat-welcome-card.is-exiting { pointer-events:none; animation:catWelcomeExit .42s ease both; }
-.cat-welcome-logo { width:96px; height:96px; padding:8px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.28); border-radius:24px; background:rgba(255,255,255,.1); box-shadow:0 12px 32px rgba(0,0,0,.16); }
+.cat-welcome-logo { width:96px; height:96px; padding:8px; display:grid; place-items:center; border:1px solid rgba(255,255,255,.28); border-radius:24px; background:rgba(255,255,255,.18); box-shadow:0 12px 32px rgba(0,0,0,.16); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
 .cat-welcome-title { margin:0; font-size:clamp(36px,6vw,54px); line-height:1.05; letter-spacing:-.045em; }
 .cat-welcome-title span { display:block; margin-bottom:10px; color:#F3B24F; font-family:'Inter',sans-serif; font-size:12px; font-weight:700; letter-spacing:.22em; }
 .cat-welcome-copy { max-width:470px; margin:0; color:#DCE5FF; font-size:15px; line-height:1.75; }
-.cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:transparent; box-shadow:none; border:0; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); animation:floatIn .5s ease both; }
-.cat-login-promo { flex:1 1 46%; background:transparent; color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
-.cat-login-form-panel { flex:1 1 54%; min-width:0; background:transparent; color:#F1F5FF; padding:48px 46px; overflow-y:auto; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+.cat-login-card { width:100%; max-width:980px; display:flex; border-radius:28px; overflow:hidden; background:rgba(12,28,58,.18); box-shadow:0 28px 70px rgba(3,9,23,.28); border:0; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); animation:floatIn .5s ease both; }
+.cat-login-promo { flex:1 1 46%; background:rgba(8,20,45,.42); color:#fff; padding:48px 42px; display:flex; flex-direction:column; justify-content:space-between; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+.cat-login-form-panel { flex:1 1 54%; min-width:0; background:rgba(10,22,46,.58); color:#F1F5FF; padding:48px 46px; overflow-y:auto; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
 .cat-login-form-panel .cat-label { color:#D5DFF7; }
 .cat-login-form-panel > div > p { color:#D5DFF7 !important; }
 .cat-login-form-panel .cat-btn-ghost { background:rgba(255,255,255,.1); color:#F1F5FF; border-color:rgba(255,255,255,.24); }
@@ -79,7 +79,7 @@ body { min-width:320px; }
 .cat-root[data-theme="dark"] .cat-textarea {
   background:var(--card)!important; color:var(--ink)!important; border-color:var(--border)!important;
 }
-.cat-root[data-theme="dark"] .cat-login-form-panel { background:transparent!important; }
+.cat-root[data-theme="dark"] .cat-login-form-panel { background:rgba(10,22,46,.58)!important; }
 .cat-root[data-theme="dark"] .cat-btn-ghost:hover { background:var(--surface); }
 .cat-root[data-theme="dark"] .cat-table th,
 .cat-root[data-theme="dark"] .cat-table td { border-color:var(--border); }
