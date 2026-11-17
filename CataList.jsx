@@ -613,7 +613,7 @@ function LoginScreen({ db, onLogin, theme, onToggleTheme }) {
         tabIndex={-1}
         aria-hidden="true"
       >
-        <source src="/login-background.mp4" type="video/mp4" />
+        <source src="/login-background-1117.mp4" type="video/mp4" />
       </video>
       <div className="cat-login-backdrop" aria-hidden="true" />
       <div className="cat-login-content">
