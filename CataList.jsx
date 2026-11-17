@@ -9,25 +9,7 @@ import {
 
 const SESSION_KEY = "catalist-session-v1";
 
-const CAT_COLLEGE_LOGO_DATA = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 220" role="img" aria-label="CAT College logo">
-  <defs>
-    <linearGradient id="catBlue" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0%" stop-color="#0d5dd7"/>
-      <stop offset="100%" stop-color="#0a3ea6"/>
-    </linearGradient>
-  </defs>
-  <rect width="220" height="220" rx="32" fill="#eaf3ff"/>
-  <path d="M26 48L94 48L129 92L146 92L146 115L98 115L60 74L48 74L48 146L26 146L26 48Z" fill="url(#catBlue)"/>
-  <path d="M58 146L136 146L176 106L176 134L149 160L90 160L58 194L58 146Z" fill="url(#catBlue)"/>
-  <path d="M112 48L190 48L164 74L146 74L146 92L129 92L112 48Z" fill="url(#catBlue)"/>
-  <rect x="84" y="98" width="52" height="52" rx="12" fill="#f5fbff"/>
-  <path d="M102 112H120V146H102V112ZM93 120H130V136H93V120Z" fill="#0a3ea6"/>
-  <rect x="56" y="176" width="108" height="18" rx="9" fill="#0d5dd7"/>
-  <path d="M62 194H158L170 206H50L62 194Z" fill="#0d5dd7"/>
-  <path d="M82 62H111V108H82V62ZM130 62H159V108H130V62Z" fill="#f5fbff" opacity="0.92"/>
-</svg>
-`)}`;
+const CATALIST_LOGO_URL = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-WNX4piNd0pm8Md83DH4a0Ji2WbiPnE.png";
 
 const TOKENS = `
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
@@ -548,8 +530,8 @@ export default function App() {
 function AppLogoMark({ size = 56 }) {
   return (
     <img
-      src={CAT_COLLEGE_LOGO_DATA}
-      alt="CAT College logo"
+      src={CATALIST_LOGO_URL}
+      alt="CATaList logo surrounded by books, a laptop, and a magnifying glass"
       style={{
         width: size,
         height: size,
