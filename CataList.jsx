@@ -2192,36 +2192,45 @@ function PanelSummary({ db, currentUser }) {
 // ---------------------------------------------------------------------------
 // STUDENT pages
 // ---------------------------------------------------------------------------
+function myProjects(db, currentUser) {
+  return db.projects.filter((project) => project.studentIds?.includes(currentUser.id));
+}
+
 function myProject(db, currentUser) {
-  return db.projects.find((p) => p.studentIds.includes(currentUser.id));
+  return myProjects(db, currentUser)[0];
 }
 
 function StudentDashboard({ db, currentUser, setView }) {
   const now = useCurrentTime();
-  const project = myProject(db, currentUser);
-  const req = project ? db.requests.filter((r) => r.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0] : null;
-  const schedule = req ? db.schedules.filter((item) => item.requestId === req.id && item.status !== "cancelled").sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
-
+  const projects = myProjects(db, currentUser);
 
   return (
     <div>
       <PageHeader title={`Welcome, ${currentUser.name}`} subtitle="Track your thesis or capstone defense progress." />
-      {!project ? (
+      {projects.length === 0 ? (
         <div className="cat-card"><EmptyState text="You're not linked to a project yet. Ask your adviser/admin to add you." /></div>
       ) : (
-        <>
-          <div className="cat-card" style={{ marginBottom: 16 }}>
-            <p style={{ fontWeight: 700, fontSize: 15, margin: "0 0 4px" }}>{project.title}</p>
-            <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>Adviser: {db.users.find((u) => u.id === project.adviserId)?.name}</p>
-          </div>
-          <div className="cat-card">
-            <DeliveryTracker request={req} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} now={now} />
-            {!req && (
-              <button className="cat-btn cat-btn-accent" style={{ marginTop: 14 }} onClick={() => setView("request")}>Submit a defense request</button>
-            )}
-          </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {projects.some((project) => !db.requests.some((request) => request.projectId === project.id)) && (
+            <div><button className="cat-btn cat-btn-accent" onClick={() => setView("request")}>Submit a defense request</button></div>
+          )}
+          {projects.map((project) => {
+            const req = db.requests.filter((request) => request.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
+            const schedule = req ? db.schedules.filter((item) => item.requestId === req.id && item.status !== "cancelled").sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
 
-        </>
+            return (
+              <section key={project.id}>
+                <div className="cat-card" style={{ marginBottom: 10 }}>
+                  <p style={{ fontWeight: 700, fontSize: 15, margin: "0 0 4px" }}>{project.title}</p>
+                  <p style={{ fontSize: 12.5, color: "var(--muted)", margin: 0 }}>Adviser: {db.users.find((user) => user.id === project.adviserId)?.name || "Not assigned"}</p>
+                </div>
+                <div className="cat-card">
+                  <DeliveryTracker request={req} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} now={now} />
+                </div>
+              </section>
+            );
+          })}
+        </div>
       )}
     </div>
   );
@@ -2229,20 +2238,24 @@ function StudentDashboard({ db, currentUser, setView }) {
 
 function StudentProject({ db, currentUser }) {
   const { userById } = useLookups(db);
-  const project = myProject(db, currentUser);
+  const projects = myProjects(db, currentUser);
   return (
     <div>
-      <PageHeader title="My project" />
-      {!project ? <div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div> : (
-        <div className="cat-card">
-          <p style={{ fontWeight: 700, fontSize: 16, margin: "0 0 12px" }}>{project.title}</p>
-          <table className="cat-table">
-            <tbody>
-              <tr><td style={{ color: "var(--muted)", width: 140 }}>Team members</td><td>{projectStudentNames(project, userById)}</td></tr>
-              <tr><td style={{ color: "var(--muted)" }}>Adviser</td><td>{userById[project.adviserId]?.name}</td></tr>
-              <tr><td style={{ color: "var(--muted)" }}>Status</td><td style={{ textTransform: "capitalize" }}>{project.status}</td></tr>
-            </tbody>
-          </table>
+      <PageHeader title={projects.length === 1 ? "My project" : "My projects"} />
+      {projects.length === 0 ? <div className="cat-card"><EmptyState text="You're not linked to a project yet." /></div> : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {projects.map((project) => (
+            <section key={project.id} className="cat-card">
+              <p style={{ fontWeight: 700, fontSize: 16, margin: "0 0 12px" }}>{project.title}</p>
+              <table className="cat-table">
+                <tbody>
+                  <tr><td style={{ color: "var(--muted)", width: 140 }}>Team members</td><td>{projectStudentNames(project, userById)}</td></tr>
+                  <tr><td style={{ color: "var(--muted)" }}>Adviser</td><td>{userById[project.adviserId]?.name || "Not assigned"}</td></tr>
+                  <tr><td style={{ color: "var(--muted)" }}>Status</td><td style={{ textTransform: "capitalize" }}>{project.status}</td></tr>
+                </tbody>
+              </table>
+            </section>
+          ))}
         </div>
       )}
     </div>
@@ -2277,7 +2290,7 @@ function validManuscriptFile(file, showToast) {
 function ManuscriptsPage({ db, currentUser, role, persist, showToast }) {
   const [uploadingProjectId, setUploadingProjectId] = useState(null);
   const { userById } = useLookups(db);
-  const ownProject = role === "student" ? myProject(db, currentUser) : null;
+  const ownProjects = role === "student" ? myProjects(db, currentUser) : [];
   const assignedProjectIds = new Set(
     role === "panel"
       ? panelAssignedSchedules(db, currentUser.id)
@@ -2289,7 +2302,7 @@ function ManuscriptsPage({ db, currentUser, role, persist, showToast }) {
     ? db.projects
     : role === "panel"
       ? db.projects.filter((project) => assignedProjectIds.has(project.id))
-      : ownProject ? [ownProject] : [];
+      : ownProjects;
 
   async function uploadStudentManuscript(project, file) {
     if (!validManuscriptFile(file, showToast)) return;
@@ -2502,8 +2515,9 @@ function ManuscriptCard({ project, manuscript, role, userById, uploading, onStud
 }
 
 function StudentRequest({ db, currentUser, persist, showToast, setView }) {
-
-  const project = myProject(db, currentUser);
+  const projects = myProjects(db, currentUser);
+  const [selectedProjectId, setSelectedProjectId] = useState(() => projects[0]?.id || "");
+  const project = projects.find((item) => item.id === selectedProjectId) || projects[0];
   const activeReq = project ? db.requests.find((r) => r.projectId === project.id && ["pending", "approved", "scheduled", "completed", "revision_required"].includes(r.status)) : null;
 
   const [type, setType] = useState("Proposal");
@@ -2531,6 +2545,14 @@ function StudentRequest({ db, currentUser, persist, showToast, setView }) {
   return (
     <div style={{ width: "100%", maxWidth: 480, margin: "0 auto" }}>
       <PageHeader title="Submit defense request" />
+      {projects.length > 1 && (
+        <div className="cat-card" style={{ marginBottom: 12 }}>
+          <label className="cat-label" htmlFor="request-project">Project</label>
+          <select id="request-project" className="cat-select" value={project.id} onChange={(event) => setSelectedProjectId(event.target.value)}>
+            {projects.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+        </div>
+      )}
       {activeReq ? (
         <div className="cat-card">
           <p style={{ margin: "0 0 10px", fontSize: 13.5 }}>You already have an active request for this project.</p>
