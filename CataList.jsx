@@ -2429,7 +2429,14 @@ function ManuscriptCard({ project, manuscript, role, userById, uploading, onStud
             {project.studentIds.map((id) => userById[id]?.name || "Student").join(", ")}
           </p>
         </div>
-        {manuscript && <span className="cat-badge" style={{ background: "var(--success-soft)", color: "var(--success)" }}>Version {manuscript.version || 1}</span>}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {role === "student" && (
+            <span className="cat-badge" style={{ background: manuscript ? "var(--success-soft)" : "var(--surface)", color: manuscript ? "var(--success)" : "var(--muted)" }}>
+              {manuscript ? "Submitted" : "Not submitted"}
+            </span>
+          )}
+          {manuscript && <span className="cat-badge" style={{ background: "var(--success-soft)", color: "var(--success)" }}>Version {manuscript.version || 1}</span>}
+        </div>
       </div>
 
       {manuscript ? (
@@ -2494,7 +2501,7 @@ function ManuscriptCard({ project, manuscript, role, userById, uploading, onStud
   );
 }
 
-function StudentRequest({ db, currentUser, persist, showToast }) {
+function StudentRequest({ db, currentUser, persist, showToast, setView }) {
 
   const project = myProject(db, currentUser);
   const activeReq = project ? db.requests.find((r) => r.projectId === project.id && ["pending", "approved", "scheduled", "completed", "revision_required"].includes(r.status)) : null;
@@ -2504,12 +2511,14 @@ function StudentRequest({ db, currentUser, persist, showToast }) {
   const [time, setTime] = useState("");
   const [notes, setNotes] = useState("");
 
-  function submit() {
+  async function submit() {
     if (!date || !time) { showToast("Choose a preferred date and time.", "error"); return; }
     const newReq = { id: uid("req"), projectId: project.id, type, preferredDate: date, preferredTime: time, notes: notes.trim(), status: "pending", createdAt: Date.now() };
-    persist({ ...db, requests: [...db.requests, newReq] });
-    showToast("Defense request submitted.");
+    const saved = await persist({ ...db, requests: [...db.requests, newReq] });
+    if (!saved) return;
+    showToast("Defense request submitted. Continue to your manuscript.");
     setDate(""); setTime(""); setNotes("");
+    setView("manuscripts");
   }
 
   if (!project) return (
@@ -2525,7 +2534,10 @@ function StudentRequest({ db, currentUser, persist, showToast }) {
       {activeReq ? (
         <div className="cat-card">
           <p style={{ margin: "0 0 10px", fontSize: 13.5 }}>You already have an active request for this project.</p>
-          <Badge status={activeReq.status} />
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+            <Badge status={activeReq.status} />
+            <button type="button" className="cat-btn cat-btn-primary" onClick={() => setView("manuscripts")}>Go to manuscript</button>
+          </div>
         </div>
       ) : (
         <div className="cat-card">
