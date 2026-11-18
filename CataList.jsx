@@ -713,7 +713,7 @@ export default function App() {
           aria-live={toast.type === "error" ? "assertive" : "polite"}
           aria-atomic="true"
           style={{
-            position: "fixed", top: "50%", left: "50%", right: "auto", transform: "translate(-50%, -50%)",
+            position: "fixed", top: 20, left: "50%", right: "auto", transform: "translateX(-50%)",
             width: "min(420px, calc(100vw - 40px))", padding: 16,
             border: `1px solid var(--border)`, borderLeft: `4px solid ${toast.type === "error" ? "var(--danger)" : "var(--success)"}`,
             borderRadius: 14, background: "var(--card)", color: "var(--ink)",
