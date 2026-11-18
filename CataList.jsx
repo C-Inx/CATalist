@@ -1315,6 +1315,8 @@ function UsersPage({ db, persist, showToast, currentUser }) {
 function ProjectsPage({ db, persist, showToast }) {
   const { userById } = useLookups(db);
   const [showAdd, setShowAdd] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const students = db.users.filter((u) => u.role === "student");
   const advisers = db.users.filter((u) => u.role === "adviser");
   const [form, setForm] = useState({ title: "", studentIds: [], adviserId: advisers[0]?.id || "" });
@@ -1334,13 +1336,30 @@ function ProjectsPage({ db, persist, showToast }) {
     setShowAdd(false);
   }
 
+  async function deleteProject() {
+    if (!projectToDelete || isDeleting) return;
+    setIsDeleting(true);
+    const requestIds = new Set(db.requests.filter((request) => request.projectId === projectToDelete.id).map((request) => request.id));
+    const scheduleIds = new Set(db.schedules.filter((schedule) => requestIds.has(schedule.requestId)).map((schedule) => schedule.id));
+    const saved = await persist({
+      ...db,
+      projects: db.projects.filter((project) => project.id !== projectToDelete.id),
+      requests: db.requests.filter((request) => request.projectId !== projectToDelete.id),
+      schedules: db.schedules.filter((schedule) => !requestIds.has(schedule.requestId)),
+      evaluations: db.evaluations.filter((evaluation) => !scheduleIds.has(evaluation.scheduleId)),
+      manuscripts: (db.manuscripts || []).filter((manuscript) => manuscript.projectId !== projectToDelete.id),
+    });
+    if (saved) setProjectToDelete(null);
+    setIsDeleting(false);
+  }
+
   return (
     <div>
       <PageHeader title="Projects" subtitle="Thesis and capstone groups tracked in the system."
         action={<button className="cat-btn cat-btn-primary" onClick={() => setShowAdd(true)}><Plus size={15} /> Add project</button>} />
       <div className="cat-card">
         <table className="cat-table">
-          <thead><tr><th>Title</th><th>Students</th><th>Adviser</th><th>Status</th></tr></thead>
+          <thead><tr><th>Title</th><th>Students</th><th>Adviser</th><th>Status</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {db.projects.map((p) => (
               <tr key={p.id}>
@@ -1348,11 +1367,33 @@ function ProjectsPage({ db, persist, showToast }) {
                 <td style={{ maxWidth: 220 }}>{projectStudentNames(p, userById)}</td>
                 <td>{userById[p.adviserId]?.name || "—"}</td>
                 <td><span className="cat-badge" style={{ background: "#DDE3F6", color: "#2B3570" }}>{p.status}</span></td>
+                <td style={{ textAlign: "right", whiteSpace: "nowrap" }}>
+                  <button type="button" className="cat-btn cat-btn-danger" style={{ padding: "6px 10px" }} onClick={() => setProjectToDelete(p)} aria-label={`Delete ${p.title}`}>
+                    <Trash2 size={14} /> Delete
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
+      {projectToDelete && (
+        <div className="cat-modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !isDeleting) setProjectToDelete(null); }}>
+          <section className="cat-modal" role="alertdialog" aria-modal="true" aria-labelledby="delete-project-title" aria-describedby="delete-project-description">
+            <h2 id="delete-project-title" className="cat-disp" style={{ fontSize: 18, margin: "0 0 10px" }}>Delete project?</h2>
+            <p id="delete-project-description" style={{ fontSize: 13.5, lineHeight: 1.6, color: "var(--muted)", margin: "0 0 20px" }}>
+              Are you sure you want to delete <strong style={{ color: "var(--ink)" }}>{projectToDelete.title}</strong>? This also removes its related defense requests, schedules, evaluations, and manuscript files. This action cannot be undone.
+            </p>
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button type="button" className="cat-btn cat-btn-ghost" onClick={() => setProjectToDelete(null)} disabled={isDeleting}>Cancel</button>
+              <button type="button" className="cat-btn cat-btn-danger" onClick={deleteProject} disabled={isDeleting}>
+                <Trash2 size={14} /> {isDeleting ? "Deleting…" : "Delete project"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {showAdd && (
         <Modal title="Add project" onClose={() => setShowAdd(false)}>
