@@ -3,7 +3,9 @@ import {
   LayoutDashboard, Users, FolderKanban, CalendarClock, DoorOpen,
   ClipboardList, ClipboardCheck, FileBarChart2, LogOut, Plus, X,
   CheckCircle2, XCircle, AlertTriangle, FlaskConical, Trash2, Pencil,
-  ChevronRight, Beaker, Eye, EyeOff, Sun, Moon, Download, Printer
+  ChevronRight, Beaker, Eye, EyeOff, Sun, Moon, Download, Printer,
+  FileText, Upload
+
 } from "lucide-react";
 
 const SESSION_KEY = "catalist-session-v1";
@@ -267,7 +269,8 @@ function exportCsv(fileName, headers, rows) {
 
 const REQUEST_STATUS_LABEL = {
   pending: "Pending", approved: "Approved", rejected: "Rejected",
-  scheduled: "Scheduled", completed: "Evaluated", finalized: "Finalized"
+  scheduled: "Scheduled", completed: "Evaluated", revision_required: "Revisions required", finalized: "Finalized"
+
 };
 const REQUEST_STATUS_COLOR = {
   pending: { bg: "#FCEBD1", fg: "#7A4A0A" },
@@ -275,7 +278,9 @@ const REQUEST_STATUS_COLOR = {
   rejected: { bg: "#FBE7E7", fg: "#8C2323" },
   scheduled: { bg: "#DDE3F6", fg: "#2B3570" },
   completed: { bg: "#E1F3EA", fg: "#1F6E48" },
+  revision_required: { bg: "#FCEBD1", fg: "#7A4A0A" },
   finalized: { bg: "#E1F3EA", fg: "#1F6E48" }
+
 };
 
 function Badge({ status }) {
@@ -287,8 +292,9 @@ function Badge({ status }) {
   );
 }
 
-const PIPELINE_STAGES = ["pending", "approved", "scheduled", "completed", "finalized"];
-const PIPELINE_LABELS = ["Requested", "Approved", "Scheduled", "Evaluated", "Finalized"];
+const PIPELINE_STAGES = ["pending", "approved", "scheduled", "revision_required", "completed", "finalized"];
+const PIPELINE_LABELS = ["Requested", "Approved", "Scheduled", "Revisions", "Evaluated", "Finalized"];
+
 
 function PipelineStepper({ status }) {
   if (status === "rejected") {
@@ -437,7 +443,8 @@ function seedDB() {
   const requests = [];
 
 
-  return { users, projects, rooms, requests, schedules: [], evaluations: [] };
+  return { users, projects, rooms, requests, schedules: [], evaluations: [], manuscripts: [] };
+
 }
 
 async function readApiResult(response) {
@@ -458,6 +465,7 @@ function describeDatabaseChange(previousDb, nextDb) {
     requests: { singular: "Request", plural: "requests" },
     schedules: { singular: "Defense schedule", plural: "defense schedules" },
     evaluations: { singular: "Evaluation", plural: "evaluations" },
+    manuscripts: { singular: "Manuscript", plural: "manuscripts" },
   };
   const messages = [];
 
@@ -569,8 +577,10 @@ export default function App() {
         await readApiResult(saveResponse);
       }
 
+      loadedDb = { ...loadedDb, manuscripts: Array.isArray(loadedDb.manuscripts) ? loadedDb.manuscripts : [] };
       databaseRef.current = loadedDb;
       persistedDatabaseRef.current = loadedDb;
+
       setDb(loadedDb);
       const savedSession = sessionStorage.getItem(SESSION_KEY);
       if (savedSession) {
@@ -615,7 +625,9 @@ export default function App() {
     try {
       await queuedWrite;
       showToast(describeDatabaseChange(previousDb, newDb));
+      return true;
     } catch (error) {
+
       if (databaseRef.current === newDb) {
         databaseRef.current = persistedDatabaseRef.current;
         setDb(persistedDatabaseRef.current);
@@ -623,8 +635,10 @@ export default function App() {
         if (restoredCurrentUser) setCurrentUser(restoredCurrentUser);
       }
       showToast(error.message || "Couldn't save changes to Neon.", "error");
+      return false;
     }
   }
+
 
   async function login(user) {
     setCurrentUser(user);
@@ -929,13 +943,16 @@ const NAV = {
     { key: "rooms", label: "Rooms", icon: DoorOpen },
     { key: "reports", label: "Reports", icon: FileBarChart2 },
     { key: "advisees", label: "My advisees", icon: FolderKanban },
-    { key: "schedules", label: "Defense schedules", icon: CalendarClock }
+    { key: "schedules", label: "Defense schedules", icon: CalendarClock },
+    { key: "manuscripts", label: "Manuscripts", icon: FileText }
+
   ],
   panel: [
     { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { key: "assigned", label: "Assigned defenses", icon: ClipboardList },
     { key: "evaluate", label: "Submit evaluation", icon: ClipboardCheck },
-    { key: "summary", label: "Evaluation summaries", icon: FileBarChart2 }
+    { key: "summary", label: "Evaluation summaries", icon: FileBarChart2 },
+    { key: "manuscripts", label: "Manuscripts", icon: FileText }
 
   ],
   student: [
@@ -943,7 +960,9 @@ const NAV = {
     { key: "project", label: "My project", icon: FolderKanban },
     { key: "request", label: "Submit request", icon: ClipboardList },
     { key: "schedule", label: "My schedule", icon: CalendarClock },
-    { key: "result", label: "My result", icon: ClipboardCheck }
+    { key: "result", label: "My result", icon: ClipboardCheck },
+    { key: "manuscripts", label: "Manuscript", icon: FileText }
+
   ]
 };
 
@@ -1016,6 +1035,8 @@ function PageRouter(props) {
       case "reports": return <ReportsPage {...props} />;
       case "advisees": return <AdviserAdvisees {...props} />;
       case "schedules": return <AdviserSchedules {...props} />;
+      case "manuscripts": return <ManuscriptsPage {...props} />;
+
       default: return null;
     }
   }
@@ -1025,6 +1046,7 @@ function PageRouter(props) {
       case "assigned": return <PanelAssigned {...props} />;
       case "evaluate": return <PanelEvaluate {...props} />;
       case "summary": return <PanelSummary {...props} />;
+      case "manuscripts": return <ManuscriptsPage {...props} />;
       default: return null;
     }
   }
@@ -1035,6 +1057,8 @@ function PageRouter(props) {
       case "request": return <StudentRequest {...props} />;
       case "schedule": return <StudentSchedule {...props} />;
       case "result": return <StudentResult {...props} />;
+      case "manuscripts": return <ManuscriptsPage {...props} />;
+
       default: return null;
     }
   }
@@ -1129,7 +1153,7 @@ function CoordinatorDashboard({ db }) {
                     <td className="cat-mono">{fmtDate(s.date)}</td>
                     <td className="cat-mono">{fmtTime(s.time)}</td>
                     <td>{db.rooms.find((r) => r.id === s.roomId)?.name || "—"}</td>
-                    <td><Badge status={req?.status || s.status} /></td>
+                    <td><Badge status={s.status === "completed" ? "completed" : req?.status || s.status} /></td>
                   </tr>
                 );
               })}
@@ -1144,7 +1168,7 @@ function CoordinatorDashboard({ db }) {
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             {db.projects.map((project) => {
               const request = db.requests.filter((item) => item.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0];
-              const schedule = request ? db.schedules.find((item) => item.requestId === request.id && item.status !== "cancelled") : null;
+              const schedule = request ? db.schedules.filter((item) => item.requestId === request.id && item.status !== "cancelled").sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
               return <div key={project.id}><strong style={{ display: "block", fontSize: 13, marginBottom: 7 }}>{project.title}</strong><DeliveryTracker request={request} schedule={schedule} progress={schedule ? getEvaluationProgress(db, schedule) : null} /></div>;
             })}
           </div>
@@ -1358,9 +1382,14 @@ function RequestsPage({ db, persist, showToast }) {
   const [filter, setFilter] = useState("all");
 
   function updateStatus(reqId, status) {
-    const newRequests = db.requests.map((r) => (r.id === reqId ? { ...r, status } : r));
+    const newRequests = db.requests.map((r) => (r.id === reqId ? {
+      ...r,
+      status,
+      ...(status === "approved" && r.status === "revision_required" ? { preferredDate: nextWeekday(7), preferredTime: "09:00" } : {})
+    } : r));
     persist({ ...db, requests: newRequests });
-    showToast(status === "approved" ? "Request approved. It's ready to schedule." : "Request rejected.");
+    showToast(status === "approved" ? "Request approved. It is ready to schedule." : "Request rejected.");
+
   }
 
   const filtered = db.requests.filter((r) => filter === "all" || r.status === filter);
@@ -1369,7 +1398,8 @@ function RequestsPage({ db, persist, showToast }) {
     <div>
       <PageHeader title="Defense requests" subtitle="Review and act on requests submitted by students." />
       <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
-        {["all", "pending", "approved", "scheduled", "completed", "finalized", "rejected"].map((f) => (
+        {["all", "pending", "approved", "scheduled", "revision_required", "completed", "finalized", "rejected"].map((f) => (
+
           <button key={f} className="cat-btn cat-btn-ghost" style={filter === f ? { background: "var(--primary)", color: "#fff", borderColor: "var(--primary)" } : undefined} onClick={() => setFilter(f)}>
             {f === "all" ? "All" : REQUEST_STATUS_LABEL[f] || f}
           </button>
@@ -1394,6 +1424,10 @@ function RequestsPage({ db, persist, showToast }) {
                         <button className="cat-btn cat-btn-danger" style={{ padding: "6px 10px" }} onClick={() => updateStatus(r.id, "rejected")}>Reject</button>
                       </>
                     )}
+                    {r.status === "revision_required" && (
+                      <button className="cat-btn cat-btn-accent" style={{ padding: "6px 10px" }} onClick={() => updateStatus(r.id, "approved")}>Approve reschedule</button>
+                    )}
+
                   </td>
                 </tr>
               ))}
@@ -1827,7 +1861,7 @@ function AdviserAdvisees({ db, currentUser }) {
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {myProjects.map((p) => {
             const req = db.requests.filter((r) => r.projectId === p.id).sort((a, b) => b.createdAt - a.createdAt)[0];
-            const schedule = req ? db.schedules.find((item) => item.requestId === req.id && item.status !== "cancelled") : null;
+            const schedule = req ? db.schedules.filter((item) => item.requestId === req.id && item.status !== "cancelled").sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
             return (
               <div key={p.id} className="cat-card">
                 <p style={{ fontWeight: 700, fontSize: 14.5, margin: "0 0 6px" }}>{p.title}</p>
@@ -1982,17 +2016,20 @@ function PanelEvaluate({ db, currentUser, persist, showToast }) {
     const newEval = { id: uid("ev"), scheduleId: active.id, evaluatorId: currentUser.id, score: Number(score), recommendation, comments: comments.trim(), submittedAt: new Date().toISOString() };
     let newDb = { ...db, evaluations: [...db.evaluations, newEval] };
 
-    const required = [...new Set([active.chairId, ...(active.panelIds || [])].filter(Boolean))];
+      const required = [...new Set([active.chairId, ...(active.panelIds || [])].filter(Boolean))];
 
-    const submittedIds = new Set([...db.evaluations.filter((e) => e.scheduleId === active.id).map((e) => e.evaluatorId), currentUser.id]);
-    const allDone = required.every((id) => submittedIds.has(id));
-    if (allDone) {
-      newDb = {
-        ...newDb,
-        schedules: newDb.schedules.map((s) => (s.id === active.id ? { ...s, status: "completed" } : s)),
-        requests: newDb.requests.map((r) => (r.id === active.requestId ? { ...r, status: "completed" } : r))
-      };
-    }
+      const submittedEvaluations = [...db.evaluations.filter((e) => e.scheduleId === active.id), newEval];
+      const submittedIds = new Set(submittedEvaluations.map((evaluation) => evaluation.evaluatorId));
+      const allDone = required.every((id) => submittedIds.has(id));
+      const revisionsRequired = submittedEvaluations.some((evaluation) => ["Minor revisions", "Major revisions"].includes(evaluation.recommendation));
+      if (allDone) {
+        newDb = {
+          ...newDb,
+          schedules: newDb.schedules.map((s) => (s.id === active.id ? { ...s, status: "completed" } : s)),
+          requests: newDb.requests.map((r) => (r.id === active.requestId ? { ...r, status: revisionsRequired ? "revision_required" : "completed" } : r))
+        };
+      }
+
     persist(newDb);
     showToast(allDone ? "Evaluation submitted. All panel scores are in." : "Evaluation submitted.");
     setActive(null);
@@ -2122,7 +2159,7 @@ function StudentDashboard({ db, currentUser, setView }) {
   const now = useCurrentTime();
   const project = myProject(db, currentUser);
   const req = project ? db.requests.filter((r) => r.projectId === project.id).sort((a, b) => b.createdAt - a.createdAt)[0] : null;
-  const schedule = req ? db.schedules.find((item) => item.requestId === req.id && item.status !== "cancelled") : null;
+  const schedule = req ? db.schedules.filter((item) => item.requestId === req.id && item.status !== "cancelled").sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
 
 
   return (
@@ -2171,9 +2208,256 @@ function StudentProject({ db, currentUser }) {
   );
 }
 
+const MAX_MANUSCRIPT_BYTES = 2 * 1024 * 1024;
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("The selected file could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
+
+function validManuscriptFile(file, showToast) {
+  if (!file) return false;
+  const extension = file.name.toLowerCase().split(".").pop();
+  if (!["pdf", "docx"].includes(extension)) {
+    showToast("Upload a PDF or DOCX manuscript.", "error");
+    return false;
+  }
+  if (file.size > MAX_MANUSCRIPT_BYTES) {
+    showToast("Manuscript must be 2 MB or smaller.", "error");
+    return false;
+  }
+  return true;
+}
+
+function ManuscriptsPage({ db, currentUser, role, persist, showToast }) {
+  const [uploadingProjectId, setUploadingProjectId] = useState(null);
+  const { userById } = useLookups(db);
+  const ownProject = role === "student" ? myProject(db, currentUser) : null;
+  const assignedProjectIds = new Set(
+    role === "panel"
+      ? panelAssignedSchedules(db, currentUser.id)
+          .map((schedule) => db.requests.find((request) => request.id === schedule.requestId)?.projectId)
+          .filter(Boolean)
+      : []
+  );
+  const visibleProjects = role === "adviser"
+    ? db.projects
+    : role === "panel"
+      ? db.projects.filter((project) => assignedProjectIds.has(project.id))
+      : ownProject ? [ownProject] : [];
+
+  async function uploadStudentManuscript(project, file) {
+    if (!validManuscriptFile(file, showToast)) return;
+    const existing = db.manuscripts.find((item) => item.projectId === project.id);
+    if (existing && !window.confirm("Replace the current manuscript with this file?")) return;
+    setUploadingProjectId(project.id);
+    try {
+      const contentDataUrl = await readFileAsDataUrl(file);
+      const manuscript = {
+        ...(existing || {}),
+        id: existing?.id || uid("manuscript"),
+        projectId: project.id,
+        fileName: file.name,
+        contentType: file.type || "application/octet-stream",
+        size: file.size,
+        contentDataUrl,
+        version: (existing?.version || 0) + 1,
+        uploadedBy: currentUser.id,
+        uploadedAt: new Date().toISOString(),
+        revisions: existing?.revisions || []
+      };
+      await persist({
+        ...db,
+        manuscripts: existing
+          ? db.manuscripts.map((item) => item.id === existing.id ? manuscript : item)
+          : [...db.manuscripts, manuscript]
+      });
+    } catch (error) {
+      showToast(error.message || "The manuscript could not be uploaded.", "error");
+    } finally {
+      setUploadingProjectId(null);
+    }
+  }
+
+  async function removeManuscript(projectId) {
+    if (!window.confirm("Remove this manuscript and its revision notes?")) return;
+    await persist({ ...db, manuscripts: db.manuscripts.filter((item) => item.projectId !== projectId) });
+  }
+
+  async function addPanelRevision(projectId, note, file) {
+    const existing = db.manuscripts.find((item) => item.projectId === projectId);
+    if (!existing || (!note.trim() && !file)) {
+      showToast("Add revision notes or attach a revised manuscript.", "error");
+      return false;
+    }
+    if (file && !validManuscriptFile(file, showToast)) return false;
+    try {
+      const contentDataUrl = file ? await readFileAsDataUrl(file) : existing.contentDataUrl;
+      const revision = {
+        id: uid("revision"),
+        authorId: currentUser.id,
+        note: note.trim() || "Revised manuscript attached.",
+        fileName: file?.name || null,
+        createdAt: new Date().toISOString()
+      };
+      return await persist({
+        ...db,
+        manuscripts: db.manuscripts.map((item) => item.id === existing.id ? {
+          ...item,
+          fileName: file?.name || item.fileName,
+          contentType: file?.type || item.contentType,
+          size: file?.size ?? item.size,
+          uploadedBy: file ? currentUser.id : item.uploadedBy,
+          uploadedAt: file ? new Date().toISOString() : item.uploadedAt,
+          contentDataUrl,
+          version: file ? (item.version || 1) + 1 : item.version,
+          revisions: [...(item.revisions || []), revision]
+        } : item)
+      });
+    } catch (error) {
+      showToast(error.message || "The panel revision could not be saved.", "error");
+      return false;
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title={role === "student" ? "My manuscript" : "Manuscripts"}
+        subtitle={role === "student"
+          ? "Upload or replace your group manuscript, and review panel feedback."
+          : role === "panel"
+            ? "Review manuscripts for defenses assigned to you and leave revision feedback."
+            : "View manuscript submissions and panel revisions across all project groups."}
+      />
+      {visibleProjects.length === 0 ? (
+        <div className="cat-card"><EmptyState text={role === "panel" ? "No manuscripts are available for your assigned defenses." : "You are not linked to a project yet."} /></div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {visibleProjects.map((project) => {
+            const manuscript = db.manuscripts.find((item) => item.projectId === project.id);
+            return (
+              <ManuscriptCard
+                key={project.id}
+                project={project}
+                manuscript={manuscript}
+                role={role}
+                userById={userById}
+                uploading={uploadingProjectId === project.id}
+                onStudentUpload={(file) => uploadStudentManuscript(project, file)}
+                onRemove={() => removeManuscript(project.id)}
+                onPanelRevision={(note, file) => addPanelRevision(project.id, note, file)}
+              />
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ManuscriptCard({ project, manuscript, role, userById, uploading, onStudentUpload, onRemove, onPanelRevision, showToast }) {
+  const [revisionNote, setRevisionNote] = useState("");
+  const [revisionFile, setRevisionFile] = useState(null);
+  const [savingRevision, setSavingRevision] = useState(false);
+  const editableByStudent = role === "student";
+  const editableByPanel = role === "panel";
+
+  async function submitRevision() {
+    setSavingRevision(true);
+    const saved = await onPanelRevision(revisionNote, revisionFile);
+    if (saved) {
+      setRevisionNote("");
+      setRevisionFile(null);
+      const input = document.getElementById(`revision-file-${project.id}`);
+      if (input) input.value = "";
+    }
+    setSavingRevision(false);
+  }
+
+  return (
+    <section className="cat-card">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h2 className="cat-disp" style={{ fontSize: 16, margin: "0 0 5px" }}>{project.title}</h2>
+          <p style={{ color: "var(--muted)", fontSize: 12.5, margin: 0 }}>
+            {project.studentIds.map((id) => userById[id]?.name || "Student").join(", ")}
+          </p>
+        </div>
+        {manuscript && <span className="cat-badge" style={{ background: "var(--success-soft)", color: "var(--success)" }}>Version {manuscript.version || 1}</span>}
+      </div>
+
+      {manuscript ? (
+        <div style={{ marginTop: 16, padding: 14, border: "1px solid var(--border)", borderRadius: 10, background: "var(--surface)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <div style={{ minWidth: 0 }}>
+              <strong style={{ display: "block", overflowWrap: "anywhere", fontSize: 13.5 }}>{manuscript.fileName}</strong>
+              <span style={{ color: "var(--muted)", fontSize: 11.5 }}>
+                Uploaded by {userById[manuscript.uploadedBy]?.name || "Project student"} · {new Date(manuscript.uploadedAt).toLocaleDateString()}
+              </span>
+            </div>
+            <a className="cat-btn cat-btn-ghost" href={manuscript.contentDataUrl} download={manuscript.fileName} style={{ textDecoration: "none" }}>
+              <Download size={14} aria-hidden="true" /> Download
+            </a>
+          </div>
+          {editableByStudent && (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
+              <label className="cat-btn cat-btn-ghost" style={{ cursor: uploading ? "wait" : "pointer" }}>
+                <Upload size={14} aria-hidden="true" /> {uploading ? "Uploading…" : "Replace manuscript"}
+                <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onStudentUpload(file); event.target.value = ""; }} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }} aria-label={`Replace manuscript for ${project.title}`} />
+              </label>
+              <button type="button" className="cat-btn cat-btn-danger" onClick={onRemove}><Trash2 size={14} aria-hidden="true" /> Drop manuscript</button>
+            </div>
+          )}
+          {editableByPanel && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 14, paddingTop: 14 }}>
+              <label className="cat-label" htmlFor={`revision-note-${project.id}`}>Panel revision notes</label>
+              <textarea id={`revision-note-${project.id}`} className="cat-textarea" rows={3} value={revisionNote} onChange={(event) => setRevisionNote(event.target.value)} placeholder="Describe the changes the group should make." style={{ marginBottom: 10 }} />
+              <label className="cat-label" htmlFor={`revision-file-${project.id}`}>Optional revised manuscript (PDF or DOCX)</label>
+              <input id={`revision-file-${project.id}`} className="cat-input" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(event) => setRevisionFile(event.target.files?.[0] || null)} style={{ marginBottom: 10 }} />
+              <button type="button" className="cat-btn cat-btn-primary" disabled={savingRevision} onClick={submitRevision}>{savingRevision ? "Saving…" : "Save panel revision"}</button>
+            </div>
+          )}
+          {(manuscript.revisions || []).length > 0 && (
+            <div style={{ borderTop: "1px solid var(--border)", marginTop: 14, paddingTop: 12 }}>
+              <p className="cat-label" style={{ marginBottom: 8 }}>Revision history</p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+                {[...manuscript.revisions].reverse().map((revision) => (
+                  <div key={revision.id} style={{ padding: "10px 12px", borderRadius: 8, background: "var(--card)" }}>
+                    <strong style={{ fontSize: 12.5 }}>{userById[revision.authorId]?.name || "Panel member"}</strong>
+                    <span style={{ color: "var(--muted)", fontSize: 11.5 }}> · {new Date(revision.createdAt).toLocaleString()}</span>
+                    <p style={{ fontSize: 13, lineHeight: 1.55, margin: "5px 0 0", whiteSpace: "pre-wrap" }}>{revision.note}</p>
+                    {revision.fileName && <p style={{ color: "var(--muted)", fontSize: 11.5, margin: "5px 0 0" }}>Attached revised copy: {revision.fileName}</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div style={{ marginTop: 14, padding: 16, border: "1px dashed var(--border)", borderRadius: 10 }}>
+          <p style={{ margin: "0 0 12px", color: "var(--muted)", fontSize: 13 }}>{editableByStudent ? "No manuscript has been submitted for this group yet." : "No manuscript has been submitted for this group yet."}</p>
+          {editableByStudent && (
+            <label className="cat-btn cat-btn-primary" style={{ cursor: uploading ? "wait" : "pointer" }}>
+              <Upload size={14} aria-hidden="true" /> {uploading ? "Uploading…" : "Add manuscript"}
+              <input type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={uploading} onChange={(event) => { const file = event.target.files?.[0]; if (file) onStudentUpload(file); event.target.value = ""; }} style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0,0,0,0)" }} aria-label={`Add manuscript for ${project.title}`} />
+            </label>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function StudentRequest({ db, currentUser, persist, showToast }) {
+
   const project = myProject(db, currentUser);
-  const activeReq = project ? db.requests.find((r) => r.projectId === project.id && ["pending", "approved", "scheduled", "completed"].includes(r.status)) : null;
+  const activeReq = project ? db.requests.find((r) => r.projectId === project.id && ["pending", "approved", "scheduled", "completed", "revision_required"].includes(r.status)) : null;
+
   const [type, setType] = useState("Proposal");
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
@@ -2261,10 +2545,10 @@ function StudentResult({ db, currentUser }) {
   const { userById } = useLookups(db);
   const now = useCurrentTime();
   const project = myProject(db, currentUser);
-  const schedule = project ? db.schedules.find((s) => {
+  const schedule = project ? db.schedules.filter((s) => {
     const req = db.requests.find((r) => r.id === s.requestId);
     return req && req.projectId === project.id && s.status !== "cancelled";
-  }) : null;
+  }).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time))[0] : null;
   const progress = schedule ? getEvaluationProgress(db, schedule) : null;
   const released = Boolean(progress?.allComplete);
   const evals = released ? progress.evaluations.filter((evaluation) => progress.requiredIds.includes(evaluation.evaluatorId)) : [];
