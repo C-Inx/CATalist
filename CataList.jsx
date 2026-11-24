@@ -33,8 +33,8 @@ body { min-width:320px; }
 .cat-sidebar { width:224px; flex:0 0 224px; min-height:100vh; min-height:100dvh; background:var(--primary-dark); padding:20px 12px; display:flex; flex-direction:column; }
 .cat-sidebar-brand { display:flex; align-items:center; gap:9px; padding:6px 10px 22px; }
 .cat-sidebar-mark { width:34px; height:34px; border-radius:8px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-.cat-sidebar-nav { flex:1; }
-.cat-sidebar-logout { flex:0 0 auto; }
+  .cat-sidebar-nav { flex:1; }
+
 .cat-topbar { min-height:60px; border-bottom:1px solid var(--border); background:var(--card); display:flex; align-items:center; justify-content:flex-end; padding:0 24px; flex-shrink:0; }
 .cat-topbar-actions { display:flex; align-items:center; gap:14px; }
 .cat-page-header { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:20px; }
@@ -60,7 +60,7 @@ body { min-width:320px; }
 .cat-login-form-panel > div > p { color:#D5DFF7 !important; }
 .cat-login-form-panel .cat-btn-ghost { background:rgba(255,255,255,.1); color:#F1F5FF; border-color:rgba(255,255,255,.24); }
   .cat-login-heading { display:flex; align-items:flex-start; margin-bottom:8px; }
-.cat-theme-toggle { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px; padding:8px 12px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--ink); font:600 12px 'Inter',sans-serif; white-space:nowrap; cursor:pointer; transition:background .15s ease,border-color .15s ease; }
+  .cat-theme-toggle { display:inline-flex; align-items:center; justify-content:center; width:38px; height:38px; padding:8px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--ink); cursor:pointer; transition:background .15s ease,border-color .15s ease; }
 .cat-theme-toggle:hover { background:var(--surface); }
 .cat-theme-toggle:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 .cat-root[data-theme="dark"] {
@@ -182,8 +182,7 @@ body { min-width:320px; }
   .cat-sidebar-nav .cat-sidebar-item svg { width:14px; height:14px; }
   .cat-topbar { padding:0 14px; }
   .cat-topbar-actions { gap:10px; }
-  .cat-theme-toggle { gap:6px; padding:8px; }
-  .cat-theme-toggle span { font-size:11px; }
+  .cat-theme-toggle { width:36px; height:36px; padding:7px; }
   .cat-page-scroll { padding:14px 12px; }
   .cat-dashboard-stats { gap:8px; }
   .cat-stat { padding:12px; }
@@ -691,9 +690,9 @@ export default function App() {
   return (
     <div className="cat-root cat-app-shell" data-theme={theme}>
       <style>{TOKENS}</style>
-      <Sidebar role={currentUser.role} view={view} setView={setView} onLogout={logout} />
+      <Sidebar role={currentUser.role} view={view} setView={setView} />
       <div className="cat-app-main">
-        <TopBar user={currentUser} theme={theme} onToggleTheme={toggleTheme} />
+        <TopBar user={currentUser} theme={theme} onToggleTheme={toggleTheme} onLogout={logout} />
         <main className="cat-page-scroll">
           <PageRouter
             role={currentUser.role}
@@ -725,10 +724,10 @@ export default function App() {
             {toast.type === "error" ? <AlertTriangle size={19} aria-hidden="true" /> : <CheckCircle2 size={19} aria-hidden="true" />}
           </div>
           <div>
-            <strong style={{ display: "block", fontSize: 13.5, marginBottom: 4 }}>
+            <strong style={{ display: "block", fontSize: 15, marginBottom: 5 }}>
               {toast.type === "error" ? "Action could not be completed" : "Action completed successfully"}
             </strong>
-            <span style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.5 }}>{toast.message}</span>
+            <span style={{ color: "var(--muted)", fontSize: 15, lineHeight: 1.55 }}>{toast.message}</span>
           </div>
           <button
             type="button"
@@ -765,7 +764,7 @@ function AppLogoMark({ size = 56 }) {
 }
 
 function LoginScreen({ db, onLogin }) {
-  const [selectedId, setSelectedId] = useState(db.users[0]?.id || "");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
@@ -815,21 +814,17 @@ function LoginScreen({ db, onLogin }) {
     if (entryPhase === "login") loginHeadingRef.current?.focus();
   }, [entryPhase]);
 
-  const grouped = useMemo(() => {
-    const g = { adviser: [], panel: [], student: [] };
-    db.users.forEach((u) => g[u.role]?.push(u));
-    return g;
-  }, [db.users]);
-
-  function handleSubmit() {
-    const user = db.users.find((u) => u.id === selectedId);
-    if (!user) { setError("Choose an account to sign in with."); return; }
-    if (password !== user.password) { setError("Incorrect password."); return; }
+  function handleSubmit(event) {
+    event.preventDefault();
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = db.users.find((account) => account.email.toLowerCase() === normalizedEmail);
+    if (!user || password !== user.password) {
+      setError("Email or password is incorrect.");
+      return;
+    }
     setError("");
     onLogin(user);
   }
-
-  const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
 
   return (
     <div className="cat-login-screen">
@@ -868,24 +863,19 @@ function LoginScreen({ db, onLogin }) {
               <h2 ref={loginHeadingRef} tabIndex={-1} className="cat-disp" style={{ fontSize: 32, margin: 0 }}>Sign in</h2>
             </div>
             <p style={{ color: "var(--muted)", fontSize: 13.5, margin: "0 0 24px" }}>
-              Pick an account to sign in.
+              Sign in with your CATaList email and password.
             </p>
 
-            <div>
-              <label className="cat-label">Account</label>
-              <select className="cat-select" value={selectedId} onChange={(e) => setSelectedId(e.target.value)} style={{ marginBottom: 14 }}>
-                {Object.entries(grouped).map(([role, list]) => (
-                  list.length ? (
-                    <optgroup key={role} label={roleLabels[role]}>
-                      {list.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                    </optgroup>
-                  ) : null
-                ))}
-              </select>
+            <form onSubmit={handleSubmit} onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)) event.preventDefault();
+            }}>
+              <label className="cat-label" htmlFor="login-email">Email</label>
+              <input id="login-email" className="cat-input" type="email" autoComplete="username" required placeholder="name@catalist.edu" value={email}
+                onChange={(event) => setEmail(event.target.value)} style={{ marginBottom: 14 }} />
 
-              <label className="cat-label">Password</label>
+              <label className="cat-label" htmlFor="login-password">Password</label>
               <div style={{ position: "relative", marginBottom: 10 }}>
-                <input className="cat-input" type={showPassword ? "text" : "password"} placeholder="Enter your password" value={password}
+                <input id="login-password" className="cat-input" type={showPassword ? "text" : "password"} autoComplete="current-password" required placeholder="Enter your password" value={password}
                   onChange={(e) => setPassword(e.target.value)} style={{ paddingRight: 40 }} />
                 <button type="button" aria-label={showPassword ? "Hide password" : "Show password"}
                   title={showPassword ? "Hide password" : "Show password"}
@@ -901,10 +891,10 @@ function LoginScreen({ db, onLogin }) {
                 </div>
               )}
 
-              <button className="cat-btn cat-btn-primary" type="button" onClick={handleSubmit} style={{ width: "100%", justifyContent: "center", padding: "11px 0", marginTop: 6 }}>
+              <button className="cat-btn cat-btn-primary" type="submit" style={{ width: "100%", justifyContent: "center", padding: "11px 0", marginTop: 6 }}>
                 Sign in <ChevronRight size={15} />
               </button>
-            </div>
+            </form>
 
             <p style={{ margin: "28px 0 0", paddingTop: 18, borderTop: "1px solid var(--border)", color: "var(--muted)", fontSize: 13, lineHeight: 1.7 }}>
               CATaList the unofficial defense scheduling system of Computer Arts and Technological College Inc.
@@ -966,7 +956,7 @@ const NAV = {
   ]
 };
 
-function Sidebar({ role, view, setView, onLogout }) {
+function Sidebar({ role, view, setView }) {
   const items = NAV[role] || [];
   return (
     <aside className="cat-sidebar">
@@ -981,9 +971,6 @@ function Sidebar({ role, view, setView, onLogout }) {
           </button>
         ))}
       </nav>
-      <button type="button" className="cat-sidebar-item cat-sidebar-logout" onClick={onLogout}>
-        <LogOut size={16} /> Sign out
-      </button>
     </aside>
   );
 }
@@ -992,13 +979,12 @@ function ThemeToggle({ theme, onToggle }) {
   const isDark = theme === "dark";
   return (
     <button type="button" className="cat-theme-toggle" onClick={onToggle} aria-pressed={isDark} aria-label={`Switch to ${isDark ? "light" : "dark"} mode`} title={`Switch to ${isDark ? "light" : "dark"} mode`}>
-      {isDark ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}
-      <span>{isDark ? "Light mode" : "Dark mode"}</span>
+      {isDark ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
     </button>
   );
 }
 
-function TopBar({ user, theme, onToggleTheme }) {
+function TopBar({ user, theme, onToggleTheme, onLogout }) {
   const roleLabels = { adviser: "Adviser / Admin", panel: "Panel member", student: "Student" };
   const initials = user.name.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();
   return (
@@ -1006,7 +992,7 @@ function TopBar({ user, theme, onToggleTheme }) {
       <div className="cat-topbar-actions">
         <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
-          <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, fontWeight: 700 }}>
+          <div style={{ width: 32, height: 32, borderRadius: "50%", background: "var(--accent-soft)", color: "var(--accent-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12.5, fontWeight: 700 }} aria-hidden="true">
             {initials}
           </div>
           <div>
@@ -1014,6 +1000,9 @@ function TopBar({ user, theme, onToggleTheme }) {
             <div style={{ fontSize: 11, color: "var(--muted)", lineHeight: 1.25 }}>{roleLabels[user.role]}</div>
           </div>
         </div>
+        <button type="button" className="cat-btn cat-btn-ghost" onClick={onLogout} style={{ whiteSpace: "nowrap", padding: "8px 11px" }}>
+          <LogOut size={15} aria-hidden="true" /> Sign out
+        </button>
       </div>
     </header>
   );
@@ -2324,12 +2313,13 @@ function ManuscriptsPage({ db, currentUser, role, persist, showToast }) {
         uploadedAt: new Date().toISOString(),
         revisions: existing?.revisions || []
       };
-      await persist({
+      const saved = await persist({
         ...db,
         manuscripts: existing
           ? db.manuscripts.map((item) => item.id === existing.id ? manuscript : item)
           : [...db.manuscripts, manuscript]
       });
+      if (saved) showToast(`Manuscript ${existing ? "replaced" : "submitted"} for ${project.title}.`);
     } catch (error) {
       showToast(error.message || "The manuscript could not be uploaded.", "error");
     } finally {
@@ -2555,7 +2545,13 @@ function StudentRequest({ db, currentUser, persist, showToast, setView }) {
       )}
       {activeReq ? (
         <div className="cat-card">
-          <p style={{ margin: "0 0 10px", fontSize: 13.5 }}>You already have an active request for this project.</p>
+          {activeReq.status === "scheduled" && (
+            <div role="note" style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 14, padding: "12px 14px", borderRadius: 10, border: "1px solid var(--accent)", background: "var(--accent-soft)", color: "var(--ink)", fontSize: 14, lineHeight: 1.55 }}>
+              <AlertTriangle size={18} aria-hidden="true" style={{ flexShrink: 0, marginTop: 1, color: "var(--accent-dark)" }} />
+              <span>A defense is already scheduled for this project. You can&apos;t submit another request to reschedule here; contact your adviser or admin to request a schedule change.</span>
+            </div>
+          )}
+          <p style={{ margin: "0 0 10px", fontSize: 14.5 }}>You already have an active request for this project.</p>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
             <Badge status={activeReq.status} />
             <button type="button" className="cat-btn cat-btn-primary" onClick={() => setView("manuscripts")}>Go to manuscript</button>
