@@ -10,7 +10,7 @@ import {
 
 const SESSION_KEY = "catalist-session-v1";
 
-const CATALIST_LOGO_URL = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/3-WNX4piNd0pm8Md83DH4a0Ji2WbiPnE.png";
+const CATALIST_LOGO_URL = "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Untitled1_20261121081731-tahlXvBcocGLm3uANydAiHYt6RWgY2.png";
 
 const TOKENS = `
 @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
@@ -750,7 +750,7 @@ function AppLogoMark({ size = 56 }) {
   return (
     <img
       src={CATALIST_LOGO_URL}
-      alt="CATaList logo surrounded by books, a laptop, and a magnifying glass"
+      alt="CATaList logo"
       style={{
         width: size,
         height: size,
